@@ -1,0 +1,4 @@
+daytour-backup-*.json
+*.backup.json
+.DS_Store
+Thumbs.db
