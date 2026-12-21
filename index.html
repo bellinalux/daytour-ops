@@ -103,6 +103,29 @@ tbody tr:last-child td{border-bottom:0}
 .cal .cv{display:block;color:var(--red);font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cal .ct{display:inline-block;margin-top:3px;background:var(--hot);color:#fff;border-radius:999px;padding:0 7px;font-weight:700}
 @media(max-width:600px){.cal{gap:3px}.cal div{min-height:62px;padding:4px;border-radius:10px}.cal .cv{display:none}.cal .hn{display:none}}
+.seg2{display:flex;gap:2px;padding:4px;background:var(--soft);border-radius:999px}
+.seg2 button{border:0;background:none;min-height:38px;color:var(--mute)}
+.seg2 button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
+.vtab{border-collapse:separate;border-spacing:3px;width:max-content;min-width:100%}
+.vtab th,.vtab td{border:0;padding:0}
+.vtab thead th{font-size:11.5px;text-align:center;color:var(--mute);font-weight:650;padding:2px 0 4px;min-width:30px}
+.vtab thead th:first-child{text-align:left;position:sticky;left:0;background:var(--card);z-index:2}
+.vtab .dh span{display:block;width:26px;margin:0 auto 2px;font-weight:800;color:var(--ink);font-size:13px;line-height:26px;border-radius:999px}
+.vtab .dh.red span,.vtab .dh.red small{color:var(--red)}
+.vtab .dh.td span{background:var(--pri);color:#fff}
+.vtab tbody th{position:sticky;left:0;background:var(--card);text-align:left;padding:4px 12px 4px 0;min-width:160px;z-index:1;font-weight:400}
+.vn{border:0;background:none;padding:0;min-height:0;font-weight:750;font-size:14.5px;text-align:left;border-radius:0;color:var(--ink)}
+.vn:hover{text-decoration:underline}
+.vc{height:42px;min-width:30px;border-radius:8px;background:var(--soft)}
+.vc.r{background:color-mix(in srgb,var(--mute) 50%,transparent);cursor:pointer}
+.vc.t{background:var(--hot);cursor:pointer}
+.vc.h{background:var(--vio);cursor:pointer}
+.vc.td{box-shadow:inset 0 0 0 2px var(--pri)}
+.vc.we{background:color-mix(in srgb,var(--soft) 60%,var(--line))}
+.vtab .cnt{padding-left:10px;font-weight:750;font-size:13px;white-space:nowrap;text-align:right}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:4px 0 14px}
+.key i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
 .empty{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:32px;text-align:center}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px;text-align:left}
 @media(max-width:700px){.steps{grid-template-columns:minmax(0,1fr)}}
@@ -221,7 +244,8 @@ const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(
 const folds=new Set(store('memoFold')||[]);
 const NC={y:'노랑',p:'분홍',g:'민트',b:'하늘',o:'주황'};
 let db=null,mem=false,loaded=new Set(),view='home';
-let ui={q:'',nq:'',ntag:'',st:'',month:today().slice(0,7),boTour:'',boDays:'60',vq:''};
+let ui={q:'',nq:'',ntag:'',st:'',month:today().slice(0,7),boTour:'',boDays:'60',vq:'',calMode:'month'};
+try{if(localStorage.getItem('calMode')==='"venue"')ui.calMode='venue'}catch{}
 
 /* ---------- 저장소 ---------- */
 const LSKEY='daytour-ops-v1',LBKEY='daytour-ops-lastBackup';
@@ -362,7 +386,29 @@ function vVenues(){
   ${v.memo?`<div class="note small muted">${esc(v.memo)}</div>`:''}
   <div class="acts"><button class="sm" data-act="venue" data-id="${esc(vid)}">편집·휴관 추가</button></div></article>`}).join('')}</div>`}
 
+function closedKind(v,d,H){const wd=wdOf(d);
+ for(const c of v.closures||[])if(c.from&&c.from<=d&&d<=(c.to||c.from))return['t','임시휴관'+(c.note?' · '+c.note:'')];
+ if(v.holidayClosed&&H[d])return['h','공휴일 휴관 · '+H[d]];
+ if((v.closedDays||[]).includes(wd))return['r','정기휴관 (매주 '+WD[wd]+')'];
+ return null}
+function vVenueCal(){
+ const [y,m]=ui.month.split('-').map(Number),n=new Date(y,m,0).getDate(),H=hol(),td=today();
+ const vs=sorted(S.venues);
+ if(!vs.length)return `<div class="empty"><h2>등록된 방문지가 없습니다</h2><p class="muted">방문지와 휴관일을 등록하면 장소별 달력이 만들어집니다.</p><button class="pri" data-act="venue">방문지 추가</button></div>`;
+ const days=[...Array(n)].map((_,i)=>y+'-'+pad(m)+'-'+pad(i+1));
+ const det=[];
+ const rows=vs.map(([vid,v])=>{let cnt=0;const cells=days.map(d=>{const k=closedKind(v,d,H);if(k){cnt++;if(k[0]!=='r')det.push({d,v:v.name,w:k[1]})}
+   const lab=k?fmtD(d)+' '+v.name+' — '+k[1]:'';
+   return `<td class="vc${k?' '+k[0]:''}${d===td?' td':''}"${k?` title="${esc(lab)}" data-act="vcell" data-why="${esc(lab)}"`:''}>${k?`<span class="sr">${esc(lab)}</span>`:''}</td>`}).join('');
+  return `<tr><th scope="row"><button class="vn" data-act="venue" data-id="${esc(vid)}">${esc(v.name)}</button><div class="small muted">${esc(v.region||'')}${v.region?' · ':''}투어 ${toursOf(vid).length}개</div></th>${cells}<td class="cnt">${cnt}일</td></tr>`}).join('');
+ det.sort((a,b)=>a.d.localeCompare(b.d)||a.v.localeCompare(b.v,'ko'));
+ return `<section><h2>${y}년 ${m}월 · 장소별 휴관</h2>
+ <div class="key"><span><i style="background:color-mix(in srgb,var(--mute) 50%,transparent)"></i>정기휴관</span><span><i style="background:var(--hot)"></i>임시·특별 휴관</span><span><i style="background:var(--vio)"></i>공휴일 휴관</span><span><i style="box-shadow:inset 0 0 0 2px var(--pri)"></i>오늘</span></div>
+ <div class="scroll"><table class="vtab"><thead><tr><th>방문지</th>${days.map(d=>{const wd=wdOf(d);return `<th class="dh${wd===0||H[d]?' red':''}${d===td?' td':''}"><span>${+d.slice(8)}</span><small>${WD[wd]}</small></th>`}).join('')}<th style="text-align:right">휴관</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <p class="small muted" style="margin:10px 0 0">칸을 누르면 휴관 사유가 보입니다. 방문지 이름을 누르면 휴관일을 고칠 수 있습니다.</p></section>
+ <section><h2>이번 달 임시·특별 휴관</h2>${det.length?`<div class="list">${det.map(x=>`<div class="row"><span style="width:84px;font-weight:800">${fmtD(x.d)}</span><span class="grow"><b>${esc(x.v)}</b> <span class="small muted">${esc(x.w)}</span></span></div>`).join('')}</div>`:'<p class="muted">이번 달에는 정기휴관 외 휴관이 없습니다.</p>'}</section>`}
 function vCalendar(){
+ if(ui.calMode==='venue')return vVenueCal();
  const [y,m]=ui.month.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),H=hol(),td=today();
  const cells=[];for(let i=0;i<first.getDay();i++)cells.push('<div class="x"></div>');
  for(let d=1;d<=n;d++){const ds=y+'-'+pad(m)+'-'+pad(d);const cv=[];const aff=new Set();
@@ -406,7 +452,7 @@ const BAR={
  matrix:()=>`<select id="st" style="width:auto" aria-label="상태 필터"><option value="">모든 상태</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}"${ui.st===k?' selected':''}>${v.l}만</option>`).join('')}</select><button data-act="platform">플랫폼 추가</button>`,
  platforms:()=>`<button class="pri" data-act="platform">플랫폼 추가</button>`,
  venues:()=>`<input id="vq" class="grow" type="search" placeholder="방문지 검색" value="${esc(ui.vq)}" aria-label="방문지 검색"><button class="pri" data-act="venue">방문지 추가</button>`,
- calendar:()=>`<button data-act="mon" data-n="-1">이전 달</button><button class="ghost" data-act="mon" data-n="0">이번 달</button><button data-act="mon" data-n="1">다음 달</button><button class="ghost" data-act="venue">방문지 추가</button>`};
+ calendar:()=>`<div class="seg2" role="group" aria-label="보기 방식"><button data-act="calMode" data-m="month" aria-pressed="${ui.calMode!=='venue'}">월간 달력</button><button data-act="calMode" data-m="venue" aria-pressed="${ui.calMode==='venue'}">장소별</button></div><button data-act="mon" data-n="-1">이전 달</button><button class="ghost" data-act="mon" data-n="0">이번 달</button><button data-act="mon" data-n="1">다음 달</button><button class="ghost" data-act="venue">방문지 추가</button>`};
 
 function render(){if(!db)return;
  $('#body').innerHTML=R[view]();
@@ -540,6 +586,8 @@ document.addEventListener('click',async e=>{
  else if(a==='venue')dlgVenue(id);
  else if(a==='note')dlgNote(id,b.dataset.tour);
  else if(a==='holiday')dlgHoliday();
+ else if(a==='calMode'){ui.calMode=b.dataset.m;store('calMode',ui.calMode);document.querySelectorAll('[data-act=calMode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.m===ui.calMode)));render()}
+ else if(a==='vcell')toast(b.dataset.why);
  else if(a==='mToggle')setMemo($('#memo').classList.contains('closed'));
  else if(a==='fold'){folds.has(id)?folds.delete(id):folds.add(id);store('memoFold',[...folds]);renderMemo()}
  else if(a==='addClosure'){$('#closures').insertAdjacentHTML('beforeend',crow({from:today(),to:today()},ci++))}
