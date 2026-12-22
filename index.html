@@ -140,6 +140,13 @@ tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
 .cal .cv{display:block;color:var(--red);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cal .ct{display:inline-block;margin-top:4px;background:var(--reg);color:var(--ink);border-radius:5px;padding:0 6px;font-weight:600}
 @media(max-width:600px){.cal div{min-height:62px;padding:4px}.cal .cv{display:none}.cal .hn{display:none}.cal .ct{font-size:11px;padding:0 3px}}
+.cal div[data-act]{cursor:pointer}.cal div[data-act]:hover{background:var(--prit)}
+.cal button.d{border:0;background:none;padding:0;min-height:0;line-height:1.6;color:var(--ink);border-radius:6px}
+.vc button{display:block;width:100%;height:48px;min-height:0;padding:0;border:0;border-radius:0;background:none}
+.vc button:hover{box-shadow:inset 0 0 0 2px var(--pri)}
+.yf{border:0;background:none;min-height:0;font-size:12.5px;font-weight:450;color:inherit}.yf:hover{background:var(--prit)}
+.ymg .yb.am,.ymg .yb.pm{color:var(--ink);background:linear-gradient(135deg,var(--hot) 32%,var(--reg) 32%)}.ymg .yb.pm{background:linear-gradient(135deg,var(--reg) 68%,var(--hot) 68%)}
+.vn .chip{padding:0 6px;font-size:12px}
 .seg2{display:flex;gap:2px;padding:3px;background:color-mix(in srgb,var(--line) 70%,var(--bg));border-radius:9px;max-width:100%;overflow-x:auto}
 .seg2 button{border:0;background:none;min-height:36px;padding:0 14px;color:var(--mute);white-space:nowrap;border-radius:7px}
 .seg2 button:hover{color:var(--ink)}
@@ -203,7 +210,7 @@ tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
 .note{white-space:pre-wrap;font-size:14.5px}
 .banner{background:#ffe9a8;color:#4d3b00;padding:10px 16px;font-weight:600;font-size:14px;text-align:center}
 .banner:empty{display:none}
-dialog{border:1px solid var(--line);border-radius:14px;padding:0;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--card);color:var(--ink);box-shadow:0 24px 70px rgba(10,30,23,.35)}
+dialog{border:1px solid var(--line);border-radius:14px;padding:0;width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--card);color:var(--ink);box-shadow:0 24px 70px rgba(10,30,23,.35)}
 dialog::backdrop{background:rgba(12,32,25,.5)}
 dialog form{display:flex;flex-direction:column;gap:14px;padding:24px 24px 0}
 dialog h2{font-size:20px}
@@ -213,7 +220,7 @@ dialog h2{font-size:20px}
 .checks label{display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:500;min-height:32px}
 .dfoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;border-top:1px solid var(--line);padding-top:14px;position:sticky;bottom:0;background:var(--card);padding-bottom:16px}
 .dfoot .l{margin-right:auto}
-.crow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;align-items:end}
+.crow{display:grid;grid-template-columns:150px 150px 84px minmax(0,1fr) auto;gap:6px;align-items:end}
 @media(max-width:520px){.crow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg label{display:flex;gap:6px;align-items:center;border:1px solid var(--line2);border-radius:8px;padding:6px 14px;min-height:42px;color:var(--ink)}
@@ -340,15 +347,21 @@ function toast(t){const el=$('#toast');el.textContent=t;el.style.display='block'
 /* ---------- 도메인 로직 ---------- */
 const L=(tid,pid)=>S.listings[tid+'__'+pid]||{status:'none'};
 const hol=()=>{const m={};for(const h of S.settings.holidays?.list||[])m[h.date]=h.name;return m};
-function closedWhy(v,date,H){const r=[];const wd=wdOf(date);
+const PT={am:'오전',pm:'오후'};
+const slotOf=t=>t.slot!=null?t.slot:/오전/.test(t.name)&&!/오후/.test(t.name)?'am':/오후/.test(t.name)&&!/오전/.test(t.name)?'pm':'';
+const hits=(c,d,slot)=>c.from&&c.from<=d&&d<=(c.to||c.from)&&(!slot||!c.part||c.part===slot);
+const cWhy=(v,c)=>(v.own?'투어 휴무':'임시휴관')+(c.part?'('+PT[c.part]+')':'')+(c.note?' · '+c.note:'');
+function closedWhy(v,date,H,slot=''){const r=[];const wd=wdOf(date);
  if((v.closedDays||[]).includes(wd))r.push('정기휴관('+WD[wd]+')');
- for(const c of v.closures||[])if(c.from&&c.from<=date&&date<=(c.to||c.from))r.push('임시휴관'+(c.note?' · '+c.note:''));
+ for(const c of v.closures||[])if(hits(c,date,slot))r.push(cWhy(v,c));
  if(v.holidayClosed&&H[date])r.push('공휴일 휴관('+H[date]+')');
  return r.join(', ')}
 const runs=(t,date)=>!(t.days&&t.days.length)||t.days.includes(wdOf(date));
+const ownV=t=>({name:t.name,closures:t.closures||[],own:true});
+const srcOf=t=>[...(t.venues||[]).map(x=>S.venues[x]).filter(Boolean),ownV(t)];
 function blackouts(tid,from,days){const t=S.tours[tid];if(!t)return[];const H=hol(),out=[];
  for(let i=0;i<days;i++){const d=addDays(from,i);if(!runs(t,d))continue;const why=[];
-  for(const vid of t.venues||[]){const v=S.venues[vid];if(!v)continue;const w=closedWhy(v,d,H);if(w)why.push(v.name+' '+w)}
+  for(const v of srcOf(t)){const w=closedWhy(v,d,H,slotOf(t));if(w)why.push(v.own?w:v.name+' '+w)}
   if(why.length)out.push({date:d,why})}
  return out}
 const toursOf=vid=>Object.entries(S.tours).filter(([,t])=>(t.venues||[]).includes(vid));
@@ -380,7 +393,7 @@ const days=t=>t.days&&t.days.length?(t.days.length===7?'매일':[...t.days].sort
 
 function vFort(up,td,H){let c='';for(let i=0;i<14;i++){const d=addDays(td,i),wd=wdOf(d);
  c+='<div class="'+(wd===0||H[d]?'sun':'')+(wd===1&&i?' wk':'')+'"><div class="fd"><b>'+(i&&d.slice(8)==='01'?Number(d.slice(5,7))+'/':'')+Number(d.slice(8))+'</b><span>'+(i===0?'오늘':WD[wd])+'</span></div>'
- +up.filter(x=>x.d===d).map(x=>{const k=closedKind(x.v,d,H),lab=fmtD(d)+' '+x.v.name+', '+x.w+(x.ts.length?'. 영향 투어: '+x.ts.map(([,t])=>t.name).join(', '):'');return '<button class="fc '+(k?k[0]:'r')+'" data-act="vcell" data-why="'+esc(lab)+'" title="'+esc(lab)+'">'+esc(x.v.name)+'<small>투어 '+x.ts.length+'개</small></button>'}).join('')+'</div>'}
+ +up.filter(x=>x.d===d).map(x=>{const k=closedKind(x.v,d,H),lab=fmtD(d)+' '+x.v.name+', '+x.w+(x.ts.length?'. 영향 투어: '+x.ts.map(([,t])=>t.name).join(', '):'');return '<button class="fc '+(k?k[0]:'r')+'" data-act="vcell" data-why="'+esc(lab)+'" title="'+esc(lab)+'">'+esc(x.v.name)+(k?.[2]?' '+PT[k[2]]:'')+'<small>'+(x.v.own?'투어 휴무':'투어 '+x.ts.length+'개')+'</small></button>'}).join('')+'</div>'}
  return '<section><h2>앞으로 2주 휴관 <span class="small muted" style="font-weight:500;margin-left:6px">'+fmtD(td)+' ~ '+fmtD(addDays(td,13))+'</span></h2><div class="key"><span><i style="background:var(--reg)"></i>정기휴관</span><span><i style="background:var(--hot)"></i>임시·특별 휴관</span><span><i style="background:var(--vio)"></i>공휴일 휴관</span></div><div class="scroll"><div class="fort">'+c+'</div></div></section>'}
 function vHome(){
  const tours=Object.entries(S.tours),plats=Object.keys(S.platforms);
@@ -394,7 +407,7 @@ function vHome(){
  const nexts=tours.filter(([,t])=>t.next);
  const on=tours.filter(([,t])=>(t.status||'on')==='on').length;
  const H=hol(),td=today();
- const up=[];for(let i=0;i<14;i++){const d=addDays(td,i);for(const [vid,v] of sorted(S.venues)){const w=closedWhy(v,d,H);if(!w)continue;const ts=toursOf(vid).filter(([,t])=>(t.status||'on')==='on'&&runs(t,d));up.push({d,v,w,ts})}}
+ const up=[];for(let i=0;i<14;i++){const d=addDays(td,i);for(const [vid,v] of sorted(S.venues)){const w=closedWhy(v,d,H);if(!w)continue;const ts=toursOf(vid).filter(([,t])=>(t.status||'on')==='on'&&runs(t,d)&&closedWhy(v,d,H,slotOf(t)));up.push({d,v,w,ts})}for(const [tid,t] of sorted(S.tours)){if((t.status||'on')!=='on'||!runs(t,d))continue;const v=ownV(t),w=closedWhy(v,d,H);if(w)up.push({d,v,w,ts:[[tid,t]]})}}
  const logs=Object.values(S.log).sort((a,b)=>b.at-a.at).slice(0,12);
  const lb=lastBackup(),bd=lb?diff(lb,td):null;
  return `${local&&(bd==null||bd>=7)?`<section class="row" style="padding:14px 20px"><div class="grow"><b>${bd==null?'아직 백업 파일이 없습니다':`마지막 백업 후 ${bd}일이 지났습니다`}</b><div class="small muted">데이터가 이 브라우저에만 있어서, 백업 파일을 저장해 두면 안전합니다.</div></div><button class="sm pri" data-act="download">지금 백업</button></section>`:''}<div class="kpis"><div class="kpi"><b>${on}</b><span>운영 중 투어</span></div><div class="kpi${needs.length?' hot':''}"><b>${needs.length}</b><span>플랫폼 수정필요</span></div><div class="kpi"><b>${st.length}</b><span>30일 넘게 미확인</span></div><div class="kpi"><b>${nexts.length}</b><span>가격 변경 예정</span></div></div>
@@ -455,74 +468,80 @@ function vVenues(){
  return `<div class="cards">${vs.map(([vid,v])=>{const cl=(v.closures||[]).filter(c=>(c.to||c.from)>=td).sort((a,b)=>a.from.localeCompare(b.from));const nowW=closedWhy(v,td,H);
   return `<article class="card"><div class="top"><div><h3>${esc(v.name)}</h3><div class="small muted">${[v.region,v.hours].filter(Boolean).map(esc).join(' · ')}</div></div>${nowW?'<span class="chip s2 fill">오늘 휴관</span>':''}</div>
   <div class="small"><b>정기휴관</b> ${(v.closedDays||[]).length?[...v.closedDays].sort().map(d=>'매주 '+WD[d]).join(', '):'없음'}${v.holidayClosed?' · 공휴일 휴관':''}</div>
-  ${cl.length?`<div class="small"><b>임시휴관</b><ul class="cl">${cl.map(c=>`<li>${fmtD(c.from)}${c.to&&c.to!==c.from?' ~ '+fmtD(c.to):''}${c.note?' · '+esc(c.note):''}</li>`).join('')}</ul></div>`:''}
+  ${cl.length?`<div class="small"><b>임시휴관</b><ul class="cl">${cl.map(c=>`<li>${fmtD(c.from)}${c.to&&c.to!==c.from?' ~ '+fmtD(c.to):''}${c.part?' '+PT[c.part]:''}${c.note?' · '+esc(c.note):''}</li>`).join('')}</ul></div>`:''}
   <div class="small"><b>포함 투어</b> ${toursOf(vid).map(([,t])=>esc(t.name)).join(', ')||'<span class="muted">없음</span>'}</div>
   ${/^https:\/\//.test(v.url||'')?`<a class="small" href="${esc(v.url)}" target="_blank" rel="noopener">공식 안내 페이지</a>`:''}
   ${v.memo?`<div class="note small muted">${esc(v.memo)}</div>`:''}
   <div class="acts"><button class="sm" data-act="venue" data-id="${esc(vid)}">편집·휴관 추가</button></div></article>`}).join('')}</div>`}
 
-function closedKind(v,d,H){const wd=wdOf(d);
- for(const c of v.closures||[])if(c.from&&c.from<=d&&d<=(c.to||c.from))return['t','임시휴관'+(c.note?' · '+c.note:'')];
- if(v.holidayClosed&&H[d])return['h','공휴일 휴관 · '+H[d]];
- if((v.closedDays||[]).includes(wd))return['r','정기휴관 (매주 '+WD[wd]+')'];
+// [종류, 사유, 오전·오후 중 일부만이면 am/pm]
+function closedKind(v,d,H,slot=''){const wd=wdOf(d),cs=(v.closures||[]).filter(c=>hits(c,d,slot)),f=cs.find(c=>!c.part);
+ if(f)return['t',cWhy(v,f),''];
+ const h=v.holidayClosed&&H[d],r=(v.closedDays||[]).includes(wd),ps=new Set(cs.map(c=>c.part));
+ if(h)return['h','공휴일 휴관 · '+H[d],''];
+ if(r)return['r','정기휴관 (매주 '+WD[wd]+')',''];
+ if(cs.length)return['t',cs.map(c=>cWhy(v,c)).join(', '),slot||ps.size>1?'':cs[0].part];
  return null}
+// 오전과 오후 휴관이 다르면 두 줄, 같으면 한 줄
+const splitOf=(v,a,b)=>(v.closures||[]).some(c=>c.part&&c.from<=b&&(c.to||c.from)>=a)?['am','pm']:[''];
 function vVenueCal(){
  const [y,m]=ui.month.split('-').map(Number),n=new Date(y,m,0).getDate(),H=hol(),td=today();
  const vs=sorted(S.venues);
  if(!vs.length)return `<div class="empty"><h2>등록된 방문지가 없습니다</h2><p class="muted">방문지와 휴관일을 등록하면 장소별 달력이 만들어집니다.</p><button class="pri" data-act="venue">방문지 추가</button></div>`;
  const days=[...Array(n)].map((_,i)=>y+'-'+pad(m)+'-'+pad(i+1));
  const det=[];
- const rows=vs.map(([vid,v])=>{let cnt=0;const cells=days.map(d=>{const k=closedKind(v,d,H);if(k){cnt++;if(k[0]!=='r')det.push({d,v:v.name,w:k[1]})}
-   const lab=k?fmtD(d)+' '+v.name+' — '+k[1]:'';
-   return `<td class="vc${k?' '+k[0]:''}${d===td?' td':''}"${k?` title="${esc(lab)}" data-act="vcell" data-why="${esc(lab)}"`:''}>${k?`<span class="sr">${esc(lab)}</span>`:''}</td>`}).join('');
-  return `<tr><th scope="row"><button class="vn" data-act="venue" data-id="${esc(vid)}">${esc(v.name)}</button><div class="small muted">${esc(v.region||'')}${v.region?' · ':''}투어 ${toursOf(vid).length}개</div></th>${cells}<td class="cnt">${cnt}일</td></tr>`}).join('');
+ const rows=vs.flatMap(([vid,v])=>splitOf(v,days[0],days[n-1]).map((sl,si)=>{let cnt=0;const cells=days.map(d=>{const k=closedKind(v,d,H,sl);if(k){cnt++;if(k[0]!=='r'&&!(sl==='pm'&&closedKind(v,d,H)?.[2]!=='pm')&&!(sl==='am'&&closedKind(v,d,H)?.[2]==='pm'))det.push({d,v:v.name,w:k[1]})}
+   const lab=k?fmtD(d)+' '+v.name+(sl?' '+PT[sl]:'')+' — '+k[1]:'';
+   return `<td class="vc${k?' '+k[0]:''}${d===td?' td':''}"><button data-act="day" data-d="${d}" data-t="v:${esc(vid)}" title="${esc(lab||fmtD(d)+' 휴관 추가')}" aria-label="${esc(lab||fmtD(d)+' '+v.name+' 휴관 추가')}"></button></td>`}).join('');
+  return `<tr><th scope="row"><button class="vn" data-act="venue" data-id="${esc(vid)}">${esc(v.name)}${sl?` <span class="chip s1">${PT[sl]}</span>`:''}</button><div class="small muted">${esc(v.region||'')}${v.region?' · ':''}투어 ${toursOf(vid).length}개</div></th>${cells}<td class="cnt">${cnt}일</td></tr>`})).join('');
  det.sort((a,b)=>a.d.localeCompare(b.d)||a.v.localeCompare(b.v,'ko'));
  return `<section><h2>${y}년 ${m}월 · 장소별 휴관</h2>
  <div class="key"><span><i style="background:var(--reg)"></i>정기휴관</span><span><i style="background:var(--hot)"></i>임시·특별 휴관</span><span><i style="background:var(--vio)"></i>공휴일 휴관</span><span><i style="box-shadow:inset 0 0 0 2px var(--pri)"></i>오늘</span></div>
  <div class="scroll"><table class="vtab"><thead><tr><th>방문지</th>${days.map(d=>{const wd=wdOf(d);return `<th class="dh${wd===0||H[d]?' red':''}${d===td?' td':''}"><span>${+d.slice(8)}</span><small>${WD[wd]}</small></th>`}).join('')}<th style="text-align:right">휴관</th></tr></thead><tbody>${rows}</tbody></table></div>
- <p class="small muted" style="margin:10px 0 0">칸을 누르면 휴관 사유가 보입니다. 방문지 이름을 누르면 휴관일을 고칠 수 있습니다.</p></section>
+ <p class="small muted" style="margin:10px 0 0">칸을 누르면 그날 휴관을 추가하거나 지울 수 있습니다. 방문지 이름을 누르면 정기휴관까지 고칠 수 있습니다.</p></section>
  <section><h2>이번 달 임시·특별 휴관</h2>${det.length?`<div class="list">${det.map(x=>`<div class="row"><span style="width:84px;font-weight:800">${fmtD(x.d)}</span><span class="grow"><b>${esc(x.v)}</b> <span class="small muted">${esc(x.w)}</span></span></div>`).join('')}</div>`:'<p class="muted">이번 달에는 정기휴관 외 휴관이 없습니다.</p>'}</section>`}
 const KP={t:3,h:2,r:1};
 function tourClosed(t,d,H){if(!runs(t,d))return null;let k=null;const why=[];
- for(const vid of t.venues||[]){const v=S.venues[vid];if(!v)continue;const c=closedKind(v,d,H);if(!c)continue;why.push(v.name+' '+c[1]);if(!k||KP[c[0]]>KP[k])k=c[0]}
+ for(const v of srcOf(t)){const c=closedKind(v,d,H,slotOf(t));if(!c)continue;why.push(v.own?c[1]:v.name+' '+c[1]);if(!k||KP[c[0]]>KP[k])k=c[0]}
  return k?[k,why.join(' / ')]:null}
 function yearMonths(){const cy=Number(today().slice(0,4));let y=cy,m=1;if(ui.yr==='roll')m=Number(today().slice(5,7));else y=Number(ui.yr);
  return [...Array(12)].map((_,i)=>{const d=new Date(y,m-1+i,1);return[d.getFullYear(),d.getMonth()+1]})}
+function yearRows(){const H=hol(),ms=yearMonths(),l=ms[11],a=ms[0][0]+'-'+pad(ms[0][1])+'-01',b=l[0]+'-'+pad(l[1])+'-31';
+ const mk=(key,name,sub,get,sl='')=>{let cnt=0;const mm=ms.map(([y,m])=>{const r=[];for(let i=1,n=new Date(y,m,0).getDate();i<=n;i++){const d=y+'-'+pad(m)+'-'+pad(i),k=get(d);if(k){r.push([d,k]);cnt++}}return r});return{key,name,sub,sl,mm,cnt}};
+ const vs=sorted(S.venues).flatMap(([id,v])=>splitOf(v,a,b).map(sl=>mk('v:'+id,v.name,[v.region,'투어 '+toursOf(id).length+'개'].filter(Boolean).join(', '),d=>closedKind(v,d,H,sl),sl)));
+ const ts=sorted(S.tours).filter(([,t])=>(t.status||'on')==='on'&&(t.closures||[]).length).map(([id,t])=>mk('t:'+id,t.name,'이 투어만 휴무',d=>closedKind(ownV(t),d,H)));
+ return{H,ms,mk,rows:[...vs,...ts.filter(x=>x.cnt)]}}
 function vYear(){
- const H=hol(),td=today(),cy=Number(td.slice(0,4)),ms=yearMonths();
- const on=sorted(S.tours).filter(([,t])=>(t.status||'on')==='on');
- if(!on.length)return '<div class="empty"><h2>운영 중인 투어가 없습니다</h2><p class="muted">투어를 등록하고 방문지를 연결하면 1년 휴관일이 여기에 모입니다.</p><button class="pri" data-act="tour">투어 추가</button></div>';
+ const td=today(),cy=Number(td.slice(0,4));
+ if(!Object.keys(S.venues).length)return '<div class="empty"><h2>등록된 방문지가 없습니다</h2><p class="muted">방문지와 휴관일을 등록하면 1년 휴관일이 여기에 모입니다.</p><button class="pri" data-act="venue">방문지 추가</button></div>';
+ const {H,ms,mk,rows}=yearRows();
  const seg='<div class="seg2" role="group" aria-label="기간" style="width:max-content;max-width:100%;margin-bottom:14px">'+[['roll','앞으로 12개월'],[String(cy),cy+'년'],[String(cy+1),(cy+1)+'년']].map(([v,l])=>'<button data-act="yr" data-v="'+v+'" aria-pressed="'+(ui.yr===v)+'">'+l+'</button>').join('')+'</div>';
- const data=on.map(([tid,t])=>{let cnt=0;const mm=ms.map(([y,m])=>{const a=[];for(let i=1,n=new Date(y,m,0).getDate();i<=n;i++){const d=y+'-'+pad(m)+'-'+pad(i),k=tourClosed(t,d,H);if(k){a.push([d,k]);cnt++}}return a});return{tid,t,mm,cnt}});
- const hit=data.filter(x=>x.cnt),linked=x=>(x.t.venues||[]).some(v=>S.venues[v]);
- const none=data.filter(x=>!x.cnt&&linked(x)),un=data.filter(x=>!linked(x));
- if(!hit.some(x=>x.tid===ui.yTour))ui.yTour=hit[0]?.tid||'';
- const chip=(t,d,k)=>{const lab=fmtD(d)+' '+t.name+' — '+k[1];return '<button class="yb '+k[0]+'" data-act="vcell" data-why="'+esc(lab)+'" title="'+esc(lab)+'" aria-label="'+esc(lab)+'">'+(+d.slice(8))+'</button>'};
- const key='<div class="key"><span><i style="background:var(--reg)"></i>정기휴관</span><span><i style="background:var(--hot)"></i>임시·특별 휴관</span><span><i style="background:var(--vio)"></i>공휴일 휴관</span></div>';
- const names=a=>a.map(x=>esc(x.t.name)).join(', ');
- const sel=hit.find(x=>x.tid===ui.yTour);
- return seg+'<section><h2>투어별 1년 휴관일</h2>'+key+(hit.length?'<div class="scroll"><table class="ytab"><thead><tr><th>투어</th>'+ms.map(([y,m],i)=>'<th class="'+(m===1&&i?'ny':'')+'"><small>'+(i===0||m===1?y+'년':'')+'</small>'+m+'월</th>').join('')+'<th>합계</th></tr></thead><tbody>'
-  +hit.map(x=>'<tr'+(x.tid===ui.yTour?' class="on"':'')+'><th scope="row"><button class="vn" data-act="yTour" data-id="'+esc(x.tid)+'">'+esc(x.t.name)+'</button><div class="small muted">'+esc((x.t.venues||[]).map(v=>S.venues[v]?.name).filter(Boolean).join(', '))+'</div></th>'+x.mm.map((a,i)=>'<td class="'+(i%2?'alt':'')+(ms[i][1]===1&&i?' ny':'')+'"><div class="yd">'+a.map(([d,k])=>chip(x.t,d,k)).join('')+'</div></td>').join('')+'<td><b>'+x.cnt+'일</b></td></tr>').join('')
-  +'</tbody></table></div><p class="small muted" style="margin:10px 0 0">숫자는 휴관 날짜입니다. 숫자를 누르면 사유가, 투어 이름을 누르면 아래에 그 투어의 1년 달력이 나옵니다.</p>':'<p class="muted">이 기간에 휴관일이 있는 투어가 없습니다.</p>')
-  +(none.length?'<p class="small muted" style="margin:10px 0 0"><b>휴관일 없음:</b> '+names(none)+'</p>':'')
-  +(un.length?'<details style="margin-top:10px"><summary>방문지가 연결되지 않아 휴관일을 알 수 없는 투어 '+un.length+'개</summary><p class="small muted">'+names(un)+'</p></details>':'')+'</section>'
-  +(sel?'<section id="yOne"><h2>'+esc(sel.t.name)+' · 1년 달력</h2><div style="max-width:420px;margin-bottom:16px"><label>투어<select id="yTour">'+hit.map(x=>'<option value="'+esc(x.tid)+'"'+(x.tid===ui.yTour?' selected':'')+'>'+esc(x.t.name)+'</option>').join('')+'</select></label></div><div class="ygrid">'
+ let [kc,o]=[ui.yTour[0],ui.yTour.slice(2)];if(!(kc==='v'?S.venues[o]:kc==='t'?S.tours[o]:0)){ui.yTour=rows[0].key;[kc,o]=[ui.yTour[0],ui.yTour.slice(2)]}
+ const chip=(name,sl,d,k,key,x='')=>{const lab=fmtD(d)+' '+name+(sl?' '+PT[sl]:'')+' — '+k[1];return '<button class="'+x+'yb '+k[0]+(k[2]?' '+k[2]:'')+'" data-act="day" data-d="'+d+'" data-t="'+esc(key)+'" title="'+esc(lab)+'" aria-label="'+esc(lab)+'">'+(+d.slice(8))+'</button>'};
+ const key='<div class="key"><span><i style="background:var(--reg)"></i>정기휴관</span><span><i style="background:var(--hot)"></i>임시·특별 휴관</span><span><i style="background:var(--vio)"></i>공휴일 휴관</span>';
+ const so=kc==='v'?S.venues[o]:S.tours[o],sel=mk(ui.yTour,so.name,'',kc==='v'?d=>closedKind(so,d,H):d=>tourClosed(so,d,H));
+ const opt=(p,c)=>sorted(c).map(([id,x])=>'<option value="'+p+esc(id)+'"'+(ui.yTour===p+id?' selected':'')+'>'+esc(x.name)+'</option>').join('');
+ return seg+'<section><h2>방문지별 1년 휴관일</h2>'+key+'</div><div class="scroll"><table class="ytab"><thead><tr><th>방문지</th>'+ms.map(([y,m],i)=>'<th class="'+(m===1&&i?'ny':'')+'"><small>'+(i===0||m===1?y+'년':'')+'</small>'+m+'월</th>').join('')+'<th>합계</th></tr></thead><tbody>'
+  +rows.map(x=>'<tr'+(x.key===ui.yTour?' class="on"':'')+'><th scope="row"><button class="vn" data-act="yTour" data-id="'+esc(x.key)+'">'+esc(x.name)+(x.sl?' <span class="chip s1">'+PT[x.sl]+'</span>':'')+'</button><div class="small muted">'+esc(x.sub)+'</div></th>'+x.mm.map((a,i)=>'<td class="'+(i%2?'alt':'')+(ms[i][1]===1&&i?' ny':'')+'"><div class="yd">'+a.map(([d,k])=>chip(x.name,x.sl,d,k,x.key)).join('')+'</div></td>').join('')+'<td><b>'+x.cnt+'일</b></td></tr>').join('')
+  +'</tbody></table></div><p class="small muted" style="margin:10px 0 0">오전과 오후 휴관이 다른 곳만 두 줄로 나뉩니다. 숫자를 누르면 사유를 보고 지울 수 있고, 방문지 이름을 누르면 아래에 1년 달력이 나옵니다.</p></section>'
+  +'<section id="yOne"><h2>'+esc(so.name)+' · 1년 달력</h2><div style="max-width:420px;margin-bottom:14px"><label>방문지나 투어<select id="yTour"><optgroup label="방문지">'+opt('v:',S.venues)+'</optgroup><optgroup label="투어">'+opt('t:',S.tours)+'</optgroup></select></label></div>'+key+'<span><i style="background:linear-gradient(135deg,var(--hot) 50%,var(--reg) 50%)"></i>오전만 휴관</span><span><i style="background:linear-gradient(135deg,var(--reg) 50%,var(--hot) 50%)"></i>오후만 휴관</span></div><div class="ygrid">'
   +ms.map(([y,m],i)=>{const by=Object.fromEntries(sel.mm[i]);let c='';for(let j=0,f=new Date(y,m-1,1).getDay();j<f;j++)c+='<span></span>';
-   for(let j=1,n=new Date(y,m,0).getDate();j<=n;j++){const d=y+'-'+pad(m)+'-'+pad(j),k=by[d],b=chip;c+=k?b(sel.t,d,k).replace('class="yb ','class="'+(d===td?'td ':'')+'yb '):'<span class="'+(d===td?'td ':'')+(runs(sel.t,d)?'':'off')+'">'+j+'</span>'}
-   return '<div class="ym"><h3>'+y+'년 '+m+'월<small>'+(sel.mm[i].length?'휴관 '+sel.mm[i].length+'일':'휴관 없음')+'</small></h3><div class="ymg">'+WD.map(w=>'<small>'+w+'</small>').join('')+c+'</div></div>'}).join('')+'</div></section>':'')}
+   for(let j=1,n=new Date(y,m,0).getDate();j<=n;j++){const d=y+'-'+pad(m)+'-'+pad(j),k=by[d],t=d===td?'td ':'';c+=k?chip(so.name,'',d,k,ui.yTour,t):'<button class="yf '+t+(kc==='t'&&!runs(so,d)?'off':'')+'" data-act="day" data-d="'+d+'" data-t="'+esc(ui.yTour)+'" aria-label="'+fmtD(d)+' 휴관 추가">'+j+'</button>'}
+   return '<div class="ym"><h3>'+y+'년 '+m+'월<small>'+(sel.mm[i].length?'휴관 '+sel.mm[i].length+'일':'휴관 없음')+'</small></h3><div class="ymg">'+WD.map(w=>'<small>'+w+'</small>').join('')+c+'</div></div>'}).join('')+'</div></section>'}
 function vCalendar(){
  if(ui.calMode==='year')return vYear();
  if(ui.calMode==='venue')return vVenueCal();
- const [y,m]=ui.month.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),H=hol(),td=today();
+ const [y,m]=ui.month.split('-').map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),H=hol(),td=today(),ts=sorted(S.tours);
  const cells=[];for(let i=0;i<first.getDay();i++)cells.push('<div class="x"></div>');
  for(let d=1;d<=n;d++){const ds=y+'-'+pad(m)+'-'+pad(d);const cv=[];const aff=new Set();
-  for(const [vid,v] of sorted(S.venues)){if(closedWhy(v,ds,H)){cv.push(v.name);for(const [tid,t] of toursOf(vid))if((t.status||'on')==='on'&&runs(t,ds))aff.add(tid)}}
-  cells.push(`<div class="${H[ds]?'hol ':''}${wdOf(ds)===0?'sun ':''}${ds===td?'today':''}"><span class="d">${d}</span> ${H[ds]?`<span class="hn small" style="color:var(--red)">${esc(H[ds])}</span>`:''}${cv.map(c=>`<span class="cv">${esc(c)}</span>`).join('')}${aff.size?`<span class="ct">투어 ${aff.size}</span>`:''}</div>`)}
- const ts=sorted(S.tours);if(!ui.boTour&&ts[0])ui.boTour=ts[0][0];
+  for(const [vid,v] of sorted(S.venues)){const k=closedKind(v,ds,H);if(k){cv.push(v.name+(k[2]?' '+PT[k[2]]:''));for(const [tid,t] of toursOf(vid))if((t.status||'on')==='on'&&runs(t,ds)&&closedKind(v,ds,H,slotOf(t)))aff.add(tid)}}
+  for(const [tid,t] of ts)if((t.status||'on')==='on'&&runs(t,ds)&&closedWhy(ownV(t),ds,H)){cv.push(t.name);aff.add(tid)}
+  cells.push(`<div class="${H[ds]?'hol ':''}${wdOf(ds)===0?'sun ':''}${ds===td?'today':''}" data-act="day" data-d="${ds}"><button class="d" data-act="day" data-d="${ds}" aria-label="${fmtD(ds)} 휴관 보기·추가">${d}</button> ${H[ds]?`<span class="hn small" style="color:var(--red)">${esc(H[ds])}</span>`:''}${cv.map(c=>`<span class="cv">${esc(c)}</span>`).join('')}${aff.size?`<span class="ct">투어 ${aff.size}</span>`:''}</div>`)}
+ if(!ui.boTour&&ts[0])ui.boTour=ts[0][0];
  const bo=ui.boTour?blackouts(ui.boTour,td,Number(ui.boDays)):[];
  const hl=(S.settings.holidays?.list||[]).filter(h=>h.date>=addDays(td,-31)).sort((a,b)=>a.date.localeCompare(b.date));
  return `<h2>${y}년 ${m}월</h2><div class="cal">${WD.map(w=>`<div class="hd">${w}</div>`).join('')}${cells.join('')}</div>
- <p class="small muted">빨간 글씨는 휴관하는 방문지, 회색 상자는 그날 영향받는 운영 투어 수입니다.</p>
+ <p class="small muted">날짜를 누르면 그날 휴관을 보고 추가하거나 지울 수 있습니다. 빨간 글씨는 휴관하는 방문지나 투어, 회색 상자는 영향받는 투어 수입니다.</p>
  <div class="cols" style="margin-top:26px"><section id="bo"><h2>운영 불가일 목록 복사</h2><p class="small muted">플랫폼의 블랙아웃 날짜 입력용입니다. 투어 운영 요일 중 포함 방문지가 휴관하는 날만 모읍니다.</p>
  <div class="f2"><label>투어<select id="boTour">${ts.map(([tid,t])=>`<option value="${esc(tid)}"${tid===ui.boTour?' selected':''}>${esc(t.name)}</option>`).join('')}</select></label>
  <label>기간 (오늘부터)<select id="boDays">${[30,60,90,180].map(d=>`<option value="${d}"${String(d)===ui.boDays?' selected':''}>${d}일</option>`).join('')}</select></label></div>
@@ -550,14 +569,14 @@ function vBackup(){const lb=lastBackup();
  <div class="cols"><section><h2>백업하기</h2><p class="muted">모든 투어·방문지·플랫폼·이력·메모를 백업합니다.</p><div class="acts">${local?'<button class="pri" data-act="download">백업 파일 저장 (.json)</button>':''}<button class="${local?'':'pri'}" data-act="export">전체 데이터 텍스트 복사</button></div></section>
  <section><h2>백업 복원</h2><p class="muted">백업 파일을 고르거나 복사해 둔 JSON을 붙여 넣으면, 같은 항목은 덮어쓰고 없는 항목은 추가합니다.</p><label>백업 파일<input type="file" id="impFile" accept=".json,application/json"></label><label style="margin-top:10px">백업 JSON<textarea id="imp" rows="6"></textarea></label><div class="acts" style="margin-top:10px"><button id="impBtn" data-act="import">가져오기</button></div></section></div>`}
 
-const TTL={home:['대시보드','오늘 처리할 일과 다가오는 휴관을 확인합니다.'],tours:['투어·판매가','투어별 판매가와 바뀐 기록을 관리합니다.'],matrix:['플랫폼 현황','칸을 누르면 상태, 판매가, 상품 링크를 고칠 수 있습니다.'],profit:['수익 비교','수수료를 빼고 실제로 받는 금액을 플랫폼별로 비교합니다.'],platforms:['플랫폼·수수료','판매 채널의 수수료율과 정산 정보를 관리합니다.'],venues:['방문지·휴관','방문지마다 정기휴관과 임시휴관을 등록합니다.'],calendar:['휴관 캘린더','휴관일을 월별, 장소별, 투어별로 봅니다.'],backup:['백업','데이터를 파일로 저장하고 불러옵니다.']};
+const TTL={home:['대시보드','오늘 처리할 일과 다가오는 휴관을 확인합니다.'],tours:['투어·판매가','투어별 판매가와 바뀐 기록을 관리합니다.'],matrix:['플랫폼 현황','칸을 누르면 상태, 판매가, 상품 링크를 고칠 수 있습니다.'],profit:['수익 비교','수수료를 빼고 실제로 받는 금액을 플랫폼별로 비교합니다.'],platforms:['플랫폼·수수료','판매 채널의 수수료율과 정산 정보를 관리합니다.'],venues:['방문지·휴관','방문지마다 정기휴관과 임시휴관을 등록합니다.'],calendar:['휴관 캘린더','휴관일을 월별, 장소별, 1년 단위로 보고 추가합니다.'],backup:['백업','데이터를 파일로 저장하고 불러옵니다.']};
 const R={home:vHome,tours:vTours,matrix:vMatrix,profit:vProfit,platforms:vPlatforms,venues:vVenues,calendar:vCalendar,backup:vBackup};
 const BAR={
  tours:()=>`<input id="q" class="grow" type="search" placeholder="투어명·코드·지역 검색" value="${esc(ui.q)}" aria-label="투어 검색"><button class="pri" data-act="tour">투어 추가</button>`,
  matrix:()=>`<select id="st" style="width:auto" aria-label="상태 필터"><option value="">모든 상태</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}"${ui.st===k?' selected':''}>${v.l}만</option>`).join('')}</select><button data-act="platform">플랫폼 추가</button>`,
  platforms:()=>`<button class="pri" data-act="platform">플랫폼 추가</button>`,
  venues:()=>`<input id="vq" class="grow" type="search" placeholder="방문지 검색" value="${esc(ui.vq)}" aria-label="방문지 검색"><button class="pri" data-act="venue">방문지 추가</button>`,
- calendar:()=>`<div class="seg2" role="group" aria-label="보기 방식"><button data-act="calMode" data-m="month" aria-pressed="${ui.calMode==='month'}">월간 달력</button><button data-act="calMode" data-m="venue" aria-pressed="${ui.calMode==='venue'}">장소별</button><button data-act="calMode" data-m="year" aria-pressed="${ui.calMode==='year'}">연간·투어별</button></div>${ui.calMode==='year'?'':'<button data-act="mon" data-n="-1">이전 달</button><button class="ghost" data-act="mon" data-n="0">이번 달</button><button data-act="mon" data-n="1">다음 달</button>'}<button class="ghost" data-act="venue">방문지 추가</button>`};
+ calendar:()=>`<div class="seg2" role="group" aria-label="보기 방식"><button data-act="calMode" data-m="month" aria-pressed="${ui.calMode==='month'}">월간 달력</button><button data-act="calMode" data-m="venue" aria-pressed="${ui.calMode==='venue'}">장소별</button><button data-act="calMode" data-m="year" aria-pressed="${ui.calMode==='year'}">연간</button></div>${ui.calMode==='year'?'':'<button data-act="mon" data-n="-1">이전 달</button><button class="ghost" data-act="mon" data-n="0">이번 달</button><button data-act="mon" data-n="1">다음 달</button>'}<button data-act="recheck">휴관일 재검색</button><button class="pri" data-act="day">휴관 추가</button>`};
 
 function render(){if(!db)return;
  $('#body').innerHTML=R[view]();
@@ -585,11 +604,12 @@ function dlgTour(tid){const t=tid?S.tours[tid]:{status:'on',cur:'KRW',days:[0,1,
  <label>소요 시간<input name="duration" id="f-dur" value="${esc(t.duration)}" placeholder="예: 8시간"></label><label>상태<select name="status" id="f-status">${Object.entries(TS).map(([k,v])=>`<option value="${k}"${(t.status||'on')===k?' selected':''}>${v}</option>`).join('')}</select></label>
  ${tid?`<label>기준 판매가<input disabled value="${esc(money(t.price,t.cur))}"><span class="small">가격은 '판매가 변경'으로 바꿔야 이력이 남습니다</span></label>`:`<label>기준 판매가<input name="price" id="f-price" inputmode="decimal" required></label>`}
  <label>통화<select name="cur" id="f-cur">${CUR.map(c=>`<option${(t.cur||'KRW')===c?' selected':''}>${c}</option>`).join('')}</select></label></div>
+ <label>시간대<select name="slot" id="f-slot">${[['','종일 또는 오전·오후 모두'],['am','오전만'],['pm','오후만']].map(([k,l])=>`<option value="${k}"${(tid?slotOf(t):'')===k?' selected':''}>${l}</option>`).join('')}</select></label>
  <div><label>운영 요일</label>${wdChecks('days',t.days)}</div>
  <div><label>포함 방문지</label>${Object.keys(S.venues).length?`<div class="checks">${sorted(S.venues).map(([vid,v])=>`<label><input type="checkbox" name="venues" value="${esc(vid)}"${(t.venues||[]).includes(vid)?' checked':''}>${esc(v.name)}</label>`).join('')}</div>`:'<p class="small muted">방문지를 먼저 추가하면 여기서 고를 수 있습니다.</p>'}</div>
  <label>메모<textarea name="memo" id="f-memo">${esc(t.memo)}</textarea></label>`,async fd=>{
   const name=fv(fd,'name');if(!name){toast('투어명을 입력하세요');return false}
-  const data={...t,name,code:fv(fd,'code'),region:fv(fd,'region'),duration:fv(fd,'duration'),status:fv(fd,'status'),cur:fv(fd,'cur'),days:fd.getAll('days').map(Number),venues:fd.getAll('venues'),memo:fv(fd,'memo'),updatedAt:Date.now()};
+  const data={...t,name,code:fv(fd,'code'),region:fv(fd,'region'),duration:fv(fd,'duration'),status:fv(fd,'status'),slot:fv(fd,'slot'),cur:fv(fd,'cur'),days:fd.getAll('days').map(Number),venues:fd.getAll('venues'),memo:fv(fd,'memo'),updatedAt:Date.now()};
   if(!tid){const p=num(fv(fd,'price'));if(p==null||isNaN(p)){toast('판매가를 숫자로 입력하세요');return false}
    const id=newId('tours');data.price=p;data.createdAt=Date.now();await put('tours',id,data);
    await put('priceLog',newId('priceLog'),{tourId:id,old:null,new:p,date:today(),reason:'최초 등록',at:Date.now()});logIt(`[투어] ${name} 추가 (${money(p,data.cur)})`)}
@@ -640,7 +660,7 @@ function dlgPlatform(pid){const p=pid?S.platforms[pid]:{};
   else if(Number(p.fee)!==fee){await put('feeLog',newId('feeLog'),{platformId:id,old:Number(p.fee)||0,new:fee,date:today(),note:fv(fd,'feeNote'),at:Date.now()});logIt(`[수수료] ${name}: ${p.fee??0}% → ${fee}%`)}
  },pid?async()=>{for(const tid of Object.keys(S.tours))if(S.listings[tid+'__'+pid])await del('listings',tid+'__'+pid);await del('platforms',pid);logIt(`[플랫폼] ${p.name} 삭제`)}:null)}
 
-const crow=(c={},i)=>`<div class="crow"><label>시작<input type="date" name="cf" id="cf${i}" value="${esc(c.from)}"></label><label>끝<input type="date" name="ct" id="ct${i}" value="${esc(c.to)}"></label><label>사유<input name="cn" id="cn${i}" value="${esc(c.note)}"></label><button type="button" class="sm ghost" data-act="rmClosure" aria-label="이 휴관 삭제">삭제</button></div>`;
+const crow=(c={},i)=>`<div class="crow"><label>시작<input type="date" name="cf" id="cf${i}" value="${esc(c.from)}"></label><label>끝<input type="date" name="ct" id="ct${i}" value="${esc(c.to)}"></label><label>시간대<select name="cp" id="cp${i}"><option value="">종일</option><option value="am"${c.part==='am'?' selected':''}>오전</option><option value="pm"${c.part==='pm'?' selected':''}>오후</option></select></label><label>사유<input name="cn" id="cn${i}" value="${esc(c.note)}"></label><button type="button" class="sm ghost" data-act="rmClosure" aria-label="이 휴관 삭제">삭제</button></div>`;
 let ci=0;
 function dlgVenue(vid){const v=vid?S.venues[vid]:{};const cl=(v.closures||[]).slice().sort((a,b)=>(b.from||'').localeCompare(a.from||''));
  openDlg(vid?'방문지 편집':'방문지 추가',`<div class="f2"><label>방문지명<input name="name" id="v-name" value="${esc(v.name)}" required></label><label>지역<input name="region" id="v-region" value="${esc(v.region)}"></label></div>
@@ -652,17 +672,88 @@ function dlgVenue(vid){const v=vid?S.venues[vid]:{};const cl=(v.closures||[]).sl
  <label>메모<textarea name="memo" id="v-memo">${esc(v.memo)}</textarea></label>
  <p class="small muted">새 휴관을 저장하면 이 방문지가 포함된 투어의 등록된 플랫폼이 모두 '일정 수정필요'로 바뀝니다.</p>`,async fd=>{
   const name=fv(fd,'name');if(!name){toast('방문지명을 입력하세요');return false}
-  const cf=fd.getAll('cf'),ct=fd.getAll('ct'),cn=fd.getAll('cn');
-  const closures=cf.map((f,i)=>({from:String(f),to:String(ct[i]||f),note:String(cn[i]||'').trim()})).filter(c=>c.from).map(c=>c.to<c.from?{...c,to:c.from}:c);
+  const cf=fd.getAll('cf'),ct=fd.getAll('ct'),cn=fd.getAll('cn'),cp=fd.getAll('cp');
+  const closures=cf.map((f,i)=>({from:String(f),to:String(ct[i]||f),note:String(cn[i]||'').trim(),part:String(cp[i]||'')})).filter(c=>c.from).map(c=>c.to<c.from?{...c,to:c.from}:c);
   const closedDays=fd.getAll('closed').map(Number);
   const id=vid||newId('venues');
   await put('venues',id,{...v,name,region:fv(fd,'region'),hours:fv(fd,'hours'),closedDays,holidayClosed:!!fd.get('hol'),closures,url:fv(fd,'url'),memo:fv(fd,'memo'),updatedAt:Date.now()});
-  const sig=c=>c.from+'|'+c.to;const before=new Set((v.closures||[]).map(sig));
+  const sig=c=>c.from+'|'+(c.to||c.from)+'|'+(c.part||'');const before=new Set((v.closures||[]).map(sig));
   const fresh=closures.filter(c=>!before.has(sig(c))&&c.to>=today());
   const changed=fresh.length||String([...closedDays].sort())!==String([...(v.closedDays||[])].sort())||!!fd.get('hol')!==!!v.holidayClosed;
   logIt(vid?`[방문지] ${name} 수정${fresh.length?` · 임시휴관 ${fresh.map(c=>fmtD(c.from)+(c.to!==c.from?'~'+fmtD(c.to):'')).join(', ')}`:''}`:`[방문지] ${name} 추가`);
   if(vid&&changed){let n=0;for(const [tid] of toursOf(id))n+=await flagTour(tid,'일정');if(n)toast(`휴관 정보가 바뀌어 플랫폼 ${n}곳이 '일정 수정필요'로 표시됐습니다.`)}
  },vid?async()=>{await del('venues',vid);for(const [tid,t] of toursOf(vid))await put('tours',tid,{...t,venues:t.venues.filter(x=>x!==vid)});logIt(`[방문지] ${v.name} 삭제`)}:null)}
+
+const getT=k=>{const id=k.slice(2);return k[0]==='v'?['venues',id,S.venues[id]]:['tours',id,S.tours[id]]};
+const perD=c=>fmtD(c.from)+(c.to&&c.to!==c.from?' ~ '+fmtD(c.to):'')+(c.part?' '+PT[c.part]:'');
+const flagFor=async(k,part='')=>{let n=0;for(const tid of k[0]==='v'?toursOf(k.slice(2)).filter(([,t])=>!part||!slotOf(t)||slotOf(t)===part).map(x=>x[0]):[k.slice(2)])n+=await flagTour(tid,'일정');return n};
+function dayList(d,k){const H=hol(),out=[];const add=(key,name,v)=>{const w=closedKind(v,d,H);if(!w)return;
+  (v.closures||[]).forEach(c=>{if(c.from&&c.from<=d&&d<=(c.to||c.from))out.push({key,name,c,w:cWhy(v,c)})});
+  if(v.holidayClosed&&H[d])out.push({key,name,w:'공휴일 휴관 · '+H[d]});
+  if((v.closedDays||[]).includes(wdOf(d)))out.push({key,name,w:'정기휴관 (매주 '+WD[wdOf(d)]+')'})};
+ const vs=k[0]==='v'?[k.slice(2)]:k[0]==='t'?(S.tours[k.slice(2)]?.venues||[]):sorted(S.venues).map(x=>x[0]);
+ const ts=k[0]==='v'?[]:k[0]==='t'?[k.slice(2)]:sorted(S.tours).map(x=>x[0]);
+ for(const x of vs)if(S.venues[x])add('v:'+x,S.venues[x].name,S.venues[x]);
+ for(const x of ts)if(S.tours[x])add('t:'+x,S.tours[x].name,ownV(S.tours[x]));
+ return out}
+function dlgDay(d,k){
+ const opt=(p,o)=>sorted(o).map(([id,x])=>'<option value="'+p+esc(id)+'"'+(k===p+id?' selected':'')+'>'+esc(x.name)+'</option>').join('');
+ const ls=d?dayList(d,k):[],day=d||today();
+ openDlg(d?fmtD(d)+' 휴관':'휴관 추가',(d?'<div>'+(ls.length?'<div class="list">'+ls.map(x=>'<div class="row"><div class="grow"><b>'+esc(x.name)+'</b><div class="small muted">'+esc(x.w)+(x.c&&x.c.to&&x.c.to!==x.c.from?' ('+perD(x.c)+')':'')+'</div></div>'+(x.c?'<button type="button" class="sm danger" data-act="rmDay" data-t="'+esc(x.key)+'" data-f="'+esc(x.c.from)+'" data-to="'+esc(x.c.to||'')+'" data-n="'+esc(x.c.note||'')+'" data-p="'+(x.c.part||'')+'">삭제</button>':'')+'</div>').join('')+'</div>':'<p class="muted" style="margin:0">이날 등록된 휴관이 없습니다.</p>')+'</div><h3 style="margin:6px 0 -6px">휴관 추가</h3>':'')
+ +'<label>휴관하는 곳<select name="target" id="d-target"><option value="">방문지나 투어를 고르세요</option><optgroup label="방문지 (포함된 투어에 모두 적용)">'+opt('v:',S.venues)+'</optgroup><optgroup label="투어 (그 투어만 쉼)">'+opt('t:',S.tours)+'</optgroup></select></label>'
+ +'<div class="f2"><label>시작일<input type="date" name="from" id="d-from" value="'+day+'"></label><label>종료일<input type="date" name="to" id="d-to" value="'+day+'"></label></div><label>시간대<select name="part" id="d-part"><option value="">종일</option><option value="am">오전만</option><option value="pm">오후만</option></select></label>'
+ +'<label>사유<input name="note" id="d-note" list="d-notes" placeholder="예: 보수 공사, 가이드 휴무"><datalist id="d-notes"><option>보수 공사</option><option>현지 공휴일</option><option>파업</option><option>가이드 휴무</option><option>단체 행사</option></datalist></label>'
+ +'<p class="small muted" style="margin:0">저장하면 관련 투어가 등록된 플랫폼에 \'일정 수정필요\'가 표시됩니다. 매주 쉬는 요일은 \'방문지·휴관\'에서 바꿉니다.</p>',async fd=>{
+  const key=fv(fd,'target'),from=fv(fd,'from'),to=fv(fd,'to')||from,note=fv(fd,'note'),part=fv(fd,'part');
+  if(!key){toast('휴관하는 방문지나 투어를 고르세요');return false}
+  if(!from){toast('시작일을 입력하세요');return false}
+  if(to<from){toast('종료일이 시작일보다 빠릅니다');return false}
+  const [col,id,o]=getT(key);
+  if((o.closures||[]).some(c=>c.from===from&&(c.to||c.from)===to&&(c.part||'')===part)){toast('같은 기간의 휴관이 이미 있습니다');return false}
+  if(await put(col,id,{...o,closures:[...(o.closures||[]),{from,to,note,part}],updatedAt:Date.now()})===false)return false;
+  logIt('[휴관] '+o.name+' '+perD({from,to,part})+' 추가'+(note?' ('+note+')':''));
+  const n=to>=today()?await flagFor(key,part):0;
+  toast('휴관을 추가했습니다.'+(n?" 플랫폼 "+n+"곳이 '일정 수정필요'로 표시됐습니다.":''))});
+}
+/* 공식 사이트 휴관일. scripts/check-closures.mjs가 만든 closures.json을 읽어 새 날짜만 넣는다 */
+async function feed(){const m=location.hostname.match(/^([\w-]+)\.github\.io$/),r=location.pathname.split('/')[1],q='?t='+Date.now();
+ for(const u of [m&&r?'https://raw.githubusercontent.com/'+m[1]+'/'+r+'/main/closures.json'+q:'','closures.json'+q].filter(Boolean)){try{const x=await fetch(u,{cache:'no-store'});if(x.ok)return await x.json()}catch{}}
+ return null}
+let syncing=false;
+async function recheck(manual){if(syncing)return;syncing=true;try{
+ const f=await feed(),td=today();
+ if(!f?.sources){if(manual)toast('휴관일 정보를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.');return}
+ const st=S.settings.closureSync||{},seen=new Set(st.seen||[]),res=[],used=new Set();let total=0,flags=0;
+ for(const s of f.sources)for(const [vid,v] of sorted(S.venues).filter(([,v])=>s.match.some(m=>v.name.includes(m)))){
+  used.add(vid);const cl=[...(v.closures||[])],add=[];let skip=0;
+  for(const d of s.dates||[]){if(!/^\d{4}-\d\d-\d\d$/.test(d.from)||d.to<td)continue;const part=PT[d.part]?d.part:'',sig=vid+'|'+d.from+'|'+d.to+'|'+part;
+   const has=cl.some(c=>c.from<=d.from&&(c.to||c.from)>=d.to&&(!c.part||c.part===part));
+   if(!has){if(seen.has(sig)){skip++;continue}const c={from:d.from,to:d.to,note:String(d.note||''),part};cl.push(c);add.push(c)}
+   seen.add(sig)}
+  if(add.length){if(await put('venues',vid,{...v,closures:cl,updatedAt:Date.now()})===false)return;
+   for(const p of new Set(add.map(c=>c.part)))flags+=await flagFor('v:'+vid,p);
+   logIt('[휴관 자동추가] '+v.name+' '+add.map(perD).join(', '));total+=add.length}
+  const last=(s.dates||[]).at(-1)?.to||'',only=s.ok?(v.closures||[]).filter(c=>c.from>=td&&c.from<=last&&!s.dates.some(d=>d.from<=(c.to||c.from)&&d.to>=c.from)):[];
+  res.push({s,v,add,skip,only})}
+ await put('settings','closureSync',{seen:[...seen].filter(x=>x.split('|')[2]>=td),lastAt:td});
+ const msg=total?'새 휴관 '+total+'건을 추가했습니다.'+(flags?" 플랫폼 "+flags+"곳이 '일정 수정필요'로 표시됐습니다.":''):'새로 추가할 휴관이 없습니다.';
+ if(!manual){if(total)toast('공식 사이트에서 '+msg);return}
+ const no=sorted(S.venues).filter(([id])=>!used.has(id)).map(([,v])=>v.name);
+ openDlg('휴관일 재검색 결과','<p style="margin:0"><b>'+esc(msg)+'</b></p><div class="list">'+res.map(({s,v,add,skip,only})=>'<div class="row"><div class="grow"><b>'+esc(v.name)+'</b> <a class="small" href="'+esc(s.url)+'" target="_blank" rel="noopener">공식 페이지</a><div class="small">'
+  +(add.length?'<div class="up">추가: '+add.map(c=>esc(perD(c)+(c.note?' '+c.note:''))).join(', ')+'</div>':s.ok?'<div class="muted">새 휴관 없음</div>':'')
+  +(s.ok?'<div class="muted">'+fmtD(s.checkedAt)+'에 공식 사이트 확인</div>':'<div class="up">공식 사이트를 읽지 못했습니다. 공식 페이지에서 직접 확인해 주세요.</div>')
+  +(skip?'<div class="muted">전에 지운 휴관 '+skip+'건은 다시 넣지 않았습니다.</div>':'')
+  +(only.length?'<div class="muted">공식 페이지에 없는 날짜: '+only.map(c=>esc(perD(c))).join(', ')+'</div>':'')+'</div></div></div>').join('')+'</div>'
+  +(no.length?'<p class="small muted" style="margin:0">자동 검색을 지원하지 않는 방문지: '+no.map(esc).join(', ')+'</p>':''),async()=>{});
+ $('#dCancel').remove();$('#dlgForm [type=submit]').textContent='확인'}finally{syncing=false}}
+async function rmDay(b){if(!b.dataset.c){b.dataset.c=1;b.textContent='한 번 더 누르면 삭제';return}
+ const {t:key,f,to,n,p}=b.dataset,[col,id,o]=getT(key);if(!o)return;
+ const i=(o.closures||[]).findIndex(c=>c.from===f&&(c.to||'')===to&&(c.note||'')===n&&(c.part||'')===p);if(i<0)return;
+ const c=o.closures[i];b.disabled=true;
+ if(await put(col,id,{...o,closures:o.closures.filter((_,j)=>j!==i),updatedAt:Date.now()})===false){b.disabled=false;return}
+ logIt('[휴관] '+o.name+' '+perD(c)+' 삭제');
+ const k=(c.to||c.from)>=today()?await flagFor(key,c.part):0;$('#dlg').close();
+ toast('휴관을 지웠습니다.'+(k?" 플랫폼 "+k+"곳이 '일정 수정필요'로 표시됐습니다.":''))}
 
 function dlgNote(id,tourId){const n=id?S.notes[id]:{tourId:tourId||''};const tags=[...new Set(Object.values(S.notes).map(x=>x.tag).filter(Boolean))];
  openDlg(id?'메모 편집':'새 메모',`<label>제목<input name="title" id="n-title" value="${esc(n.title)}"></label>
@@ -695,6 +786,9 @@ document.addEventListener('click',async e=>{
  else if(a==='yr'){ui.yr=b.dataset.v;render()}
  else if(a==='yTour'){ui.yTour=id;render();$('#yOne')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}
  else if(a==='vcell')toast(b.dataset.why);
+ else if(a==='day')dlgDay(b.dataset.d||'',b.dataset.t||'');
+ else if(a==='rmDay')rmDay(b);
+ else if(a==='recheck'){b.disabled=true;b.textContent='검색 중…';try{await recheck(true)}finally{b.disabled=false;b.textContent='휴관일 재검색'}}
  else if(a==='mToggle')setMemo($('#memo').classList.contains('closed'));
  else if(a==='fold'){folds.has(id)?folds.delete(id):folds.add(id);store('memoFold',[...folds]);renderMemo()}
  else if(a==='addClosure'){$('#closures').insertAdjacentHTML('beforeend',crow({from:today(),to:today()},ci++))}
@@ -728,8 +822,9 @@ document.addEventListener('change',e=>{const t=e.target;
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h==='notes'){setMemo(true);return}setView(h)});
 
 /* ---------- 시작 ---------- */
+let autoDone=false;
 function subscribe(){let timer=setTimeout(()=>{if(loaded.size<COLS.length)$('#banner').textContent='저장된 데이터를 아직 불러오지 못했습니다. 연결을 확인해 주세요.'},10000);
- const done=()=>{if(loaded.size>=COLS.length){clearTimeout(timer);if(!mem)$('#banner').textContent=''}};
+ const done=()=>{if(loaded.size>=COLS.length){clearTimeout(timer);if(!mem)$('#banner').textContent='';if(local&&!autoDone){autoDone=true;setTimeout(()=>{if(S.settings.closureSync?.lastAt!==today()&&Object.keys(S.venues).length)recheck(false)},800)}}};
  for(const c of COLS)db.collection(c).onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S[c]=o;if(!s.metadata?.fromCache)loaded.add(c);done();render()},err=>{clearTimeout(timer);$('#banner').textContent='데이터를 불러오지 못했습니다'+(err?.code==='revoked'?' (접근 권한이 바뀌었습니다)':'')+'.'});
  db.collection('log').orderBy('at','desc').limit(80).onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.log=o;render()},()=>{});}
 async function start(saved){
