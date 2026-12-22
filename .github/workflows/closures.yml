@@ -1,0 +1,25 @@
+name: 휴관일 주간 확인
+
+on:
+  schedule:
+    - cron: '17 21 * * 0' # 매주 월요일 06:17 (한국 시간)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/check-closures.mjs
+      - name: 바뀐 결과 저장
+        run: |
+          git diff --quiet -- closures.json && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add closures.json
+          git commit -m "휴관일 주간 확인"
+          git push
