@@ -16,7 +16,7 @@
 
 ## 휴관일 재검색
 
-`scripts/check-closures.mjs`가 바티칸 박물관, 우피치 미술관, 폼페이 유적, 콜로세움의 공식 페이지를 읽어 `closures.json`을 만듭니다. 앱은 하루에 한 번, 그리고 '휴관일 재검색' 버튼을 누를 때 이 파일을 읽어 새 휴관만 추가합니다. 사이트를 읽지 못하면 이전 결과를 그대로 둡니다.
+`scripts/check-closures.mjs`가 바티칸 박물관, 우피치 미술관, 폼페이 유적, 콜로세움의 공식 페이지를 읽어 `closures.json`을 만듭니다. 앱은 하루에 한 번, 그리고 '휴관일 재검색' 버튼을 누를 때 이 파일을 읽어 새 휴관만 추가합니다. 사이트를 읽지 못하면 이전 결과를 그대로 둡니다. GitHub Actions(`.github/workflows/closures.yml`)가 매주 월요일 아침(한국 시간)에 이 스크립트를 실행합니다.
 
 ```
 node scripts/check-closures.mjs
