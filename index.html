@@ -87,7 +87,10 @@ button.chip:hover{background:color-mix(in srgb,currentColor 20%,transparent)}
 .chip.s2.fill{background:var(--hot);color:#fff}
 .chip.tag{color:var(--ink);background:var(--soft)}
 .rg{display:flex;align-items:baseline;gap:8px;margin:30px 0 12px;font-size:19px}
-.rg:first-child{margin-top:0}
+.rg:first-child,.pf+.rg{margin-top:0}
+.pf{display:grid;gap:8px;margin-bottom:18px}.pf>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pf b{font-size:13.5px;font-weight:600;color:var(--mute);margin-right:4px}
+.pf button{min-height:34px;padding:4px 12px;font-size:14px;border-radius:99px;background:var(--card);color:var(--ink);border:1px solid var(--line2);box-shadow:none}.pf button span{color:var(--mute);font-size:13px}.pf button[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--onpri)}.pf button[aria-pressed=true] span{color:inherit;opacity:.8}
+.mx tbody .gr th{position:static;max-width:none;padding:9px 0;text-align:left;border-right:0;background:var(--bg)}.gr div{position:sticky;left:20px;width:max-content;font-size:14px;font-weight:700;color:var(--ink)}.gr span{font-weight:500;color:var(--mute);margin-left:4px}
 .rg span{font-size:14px;font-weight:550;color:var(--mute)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px 16px;display:flex;flex-direction:column;gap:12px}
@@ -323,7 +326,7 @@ const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(
 const folds=new Set(store('memoFold')||[]);
 const NC={y:'노랑',p:'분홍',g:'민트',b:'하늘',o:'주황'};
 let db=null,mem=false,loaded=new Set(),view='home';
-let ui={q:'',nq:'',ntag:'',st:'',month:today().slice(0,7),boTour:'',boDays:'60',vq:'',calMode:'month',yr:'roll',yTour:''};
+let ui={q:'',co:'',ci:'',nq:'',ntag:'',st:'',month:today().slice(0,7),boTour:'',boDays:'60',vq:'',calMode:'month',yr:'roll',yTour:''};
 try{const c=JSON.parse(localStorage.getItem('calMode')||'""');if(c==='venue'||c==='year')ui.calMode=c}catch{}
 
 /* ---------- 저장소 ---------- */
@@ -421,34 +424,50 @@ function vHome(){
  <section><h2>최근 변경 기록</h2>${logs.length?`<div class="list">${logs.map(g=>`<div class="row small"><span class="muted" style="width:72px">${fmtD(g.d)}</span><span class="grow">${esc(g.text)}</span></div>`).join('')}</div>`:'<p class="muted">아직 기록이 없습니다.</p>'}</section>
  </div></div>`}
 
+/* 국가·도시. 국가를 따로 적지 않은 투어는 도시 이름으로 찾는다 */
+const CITY={};for(const [c,l] of Object.entries({이탈리아:'로마 피렌체 베네치아 밀라노 나폴리 포지타노 시에나 피사 볼로냐 베로나 토리노 시칠리아 돌로미티',프랑스:'파리 니스 리옹 마르세유 스트라스부르 콜마르 안시 몽생미셸 아비뇽',스페인:'바르셀로나 마드리드 그란카나리아 세비야 그라나다 톨레도 말라가 론다 발렌시아 테네리페 마요르카',포르투갈:'리스본 포르투 신트라',오스트리아:'잘츠부르크 빈 비엔나 할슈타트 인스브루크',체코:'프라하 체스키크룸로프 브르노',독일:'뮌헨 프랑크푸르트 베를린 함부르크 쾰른 퓌센 하이델베르크',스위스:'취리히 인터라켄 루체른 제네바 체르마트 베른',영국:'런던 에든버러 옥스퍼드',헝가리:'부다페스트',크로아티아:'두브로브니크 자그레브 스플리트',그리스:'아테네 산토리니',튀르키예:'이스탄불 카파도키아',네덜란드:'암스테르담',벨기에:'브뤼셀 브뤼헤',일본:'나고야 도쿄 오사카 교토 후쿠오카 삿포로 오키나와',대한민국:'서울 부산 제주 경주 인천'}))for(const x of l.split(' '))CITY[x]=c;
+const NOC='국가 미지정',NOR='도시 미지정';
+const cityOf=t=>(t.region||'').trim()||NOR;
+const ctryOf=t=>(t.country||'').trim()||CITY[cityOf(t)]||CITY[Object.keys(CITY).find(k=>k.length>1&&cityOf(t).startsWith(k))]||NOC;
+const byCnt=(ts,f,no)=>{const m={};for(const [,t] of ts){const k=f(t);m[k]=(m[k]||0)+1}return Object.entries(m).sort((a,b)=>(a[0]===no)-(b[0]===no)||b[1]-a[1]||a[0].localeCompare(b[0],'ko'))};
+const inPlace=t=>(!ui.co||ctryOf(t)===ui.co)&&(!ui.ci||cityOf(t)===ui.ci);
+// 국가 → 도시 순서로 묶은 목록
+const placeGroups=ts=>byCnt(ts,ctryOf,NOC).flatMap(([co])=>{const a=ts.filter(([,t])=>ctryOf(t)===co);return byCnt(a,cityOf,NOR).map(([ci])=>({co,ci,list:a.filter(([,t])=>cityOf(t)===ci)}))});
+function placeBar(){const all=sorted(S.tours),cs=byCnt(all,ctryOf,NOC);if(ui.co&&!cs.some(c=>c[0]===ui.co))ui.co=ui.ci='';
+ const inC=ui.co?all.filter(([,t])=>ctryOf(t)===ui.co):[],ct=byCnt(inC,cityOf,NOR);if(ui.ci&&!ct.some(c=>c[0]===ui.ci))ui.ci='';
+ const b=(k,v,l,n,on)=>'<button data-act="place" data-k="'+k+'" data-v="'+esc(v)+'" aria-pressed="'+on+'">'+esc(l)+' <span>'+n+'</span></button>';
+ return '<div class="pf"><div role="group" aria-label="국가"><b>국가</b>'+b('co','','전체',all.length,!ui.co)+cs.map(([c,n])=>b('co',c,c,n,ui.co===c)).join('')+'</div>'
+  +(ui.co?'<div role="group" aria-label="도시"><b>도시</b>'+b('ci','','전체',inC.length,!ui.ci)+ct.map(([c,n])=>b('ci',c,c,n,ui.ci===c)).join('')+'</div>':'')+'</div>'}
+const placeHd=g=>'<h2 class="rg">'+esc(g.ci)+' <span>'+esc(g.co)+', '+g.list.length+'개</span></h2>';
+
 function vTours(){
  const q=ui.q.trim().toLowerCase();
- const ts=sorted(S.tours).filter(([,t])=>!q||[t.name,t.code,t.region].join(' ').toLowerCase().includes(q));
+ const ts=sorted(S.tours).filter(([,t])=>inPlace(t)&&(!q||[t.name,t.code,t.region,ctryOf(t)].join(' ').toLowerCase().includes(q)));
  if(!Object.keys(S.tours).length)return `<div class="empty"><h2>등록된 투어가 없습니다</h2><p class="muted">투어를 추가하면 판매가 변경 이력이 이곳에 쌓입니다.</p><button class="pri" data-act="tour">투어 추가</button></div>`;
- const rs=[...new Set(ts.map(([,t])=>t.region||'지역 미지정'))].sort((a,b)=>ts.filter(([,t])=>(t.region||'지역 미지정')===b).length-ts.filter(([,t])=>(t.region||'지역 미지정')===a).length);
- return rs.map(rg=>{const g=ts.filter(([,t])=>(t.region||'지역 미지정')===rg);return `<h2 class="rg">${esc(rg)} <span>${g.length}개</span></h2><div class="cards">${g.map(([tid,t])=>{const h=priceHist(tid);const bo=blackouts(tid,today(),30).length;
+ return placeBar()+(placeGroups(ts).map(pg=>{const g=pg.list;return `${placeHd(pg)}<div class="cards">${g.map(([tid,t])=>{const h=priceHist(tid);const bo=blackouts(tid,today(),30).length;
   return `<article class="card"><div class="top"><div><h3>${esc(t.name)}</h3><div class="small muted">${[t.code,t.duration].filter(Boolean).map(esc).join(' · ')}</div></div><span class="chip ${(t.status||'on')==='on'?'s1':'s0'}">${TS[t.status||'on']}</span></div>
   <div><div class="price">${money(t.price,t.cur)}</div><div class="small muted">기준 판매가${t.next?` · <b class="up">${fmtD(t.next.from)}부터 ${money(t.next.price,t.cur)} 예정</b>`:''}</div></div>
   <div class="small"><b>운영</b> ${days(t)} · <b>방문지</b> ${(t.venues||[]).map(v=>S.venues[v]?esc(S.venues[v].name):'').filter(Boolean).join(', ')||'<span class="muted">없음</span>'}${bo?` · <span class="up">30일 내 운영 불가 ${bo}일</span>`:''}</div>
   <div>${pchips(tid)||'<span class="small muted">플랫폼을 먼저 추가하세요</span>'}</div>
   ${h.length?`<details${h.length<=3?' open':''}><summary>판매가 변경 이력 ${h.length}건</summary><ul class="tl" style="margin-top:8px">${h.map(p=>{const d=p.old!=null&&!isNaN(p.old)?p.new-p.old:null;return `<li><b>${fmtD(p.date)} ${p.date?.slice(0,4)}</b> · ${p.old!=null&&!isNaN(p.old)?money(p.old,t.cur)+' → ':''}<b>${money(p.new,t.cur)}</b>${d?` <span class="${d>0?'up':'dn'}">${d>0?'+':''}${money(d,t.cur)}</span>`:''}${p.reason?' · '+esc(p.reason):''}${p.memo?`<div class="muted">${esc(p.memo)}</div>`:''}</li>`}).join('')}</ul></details>`:''}
   ${t.memo?`<div class="note small muted">${esc(t.memo)}</div>`:''}
-  <div class="acts"><button class="sm pri" data-act="price" data-id="${esc(tid)}">판매가 변경</button><button class="sm" data-act="tour" data-id="${esc(tid)}">편집</button><button class="sm ghost" data-act="bo" data-id="${esc(tid)}">운영 불가일</button><button class="sm ghost" data-act="note" data-tour="${esc(tid)}">메모</button></div></article>`}).join('')}</div>`}).join('')||'<p class="muted">검색 결과가 없습니다.</p>'}
+  <div class="acts"><button class="sm pri" data-act="price" data-id="${esc(tid)}">판매가 변경</button><button class="sm" data-act="tour" data-id="${esc(tid)}">편집</button><button class="sm ghost" data-act="bo" data-id="${esc(tid)}">운영 불가일</button><button class="sm ghost" data-act="note" data-tour="${esc(tid)}">메모</button></div></article>`}).join('')}</div>`}).join('')||'<p class="muted">조건에 맞는 투어가 없습니다.</p>')}
 
 function vMatrix(){
  const ps=sorted(S.platforms),ts=sorted(S.tours);
  if(!ps.length||!ts.length)return `<div class="empty"><h2>투어와 플랫폼이 모두 있어야 표가 만들어집니다</h2><div class="acts" style="justify-content:center"><button data-act="platform">플랫폼 추가</button><button data-act="tour">투어 추가</button></div></div>`;
- const rows=ts.filter(([tid])=>!ui.st||ps.some(([pid])=>L(tid,pid).status===ui.st));
- return `<div class="key"><span class="s1">등록완료</span><span class="s2">수정필요</span><span class="s3">수정완료</span><span><i style="background:#ffe27a"></i>기준가와 다른 판매가</span></div><div class="scroll panel"><table class="mx"><thead><tr><th>투어</th>${ps.map(([pid,p])=>`<th>${esc(p.name)}<div class="small" style="font-weight:600">수수료 ${p.fee??0}%</div><button class="thx" data-act="delPlat" data-id="${esc(pid)}" aria-label="${esc(p.name)} 플랫폼 삭제">삭제</button></th>`).join('')}</tr></thead><tbody>${rows.map(([tid,t])=>`<tr><td>${esc(t.name)}<div class="small muted">${money(t.price,t.cur)}</div></td>${ps.map(([pid])=>{const l=L(tid,pid);if(ui.st&&l.status!==ui.st)return '<td></td>';const own=l.price!=null&&l.price!==''&&Number(l.price)!==Number(t.price);
-  return `<td><button class="cell ${l.status} ${own?'diff':''}" data-act="listing" data-t="${esc(tid)}" data-p="${esc(pid)}"><span class="${ST[l.status].c}">${ST[l.status].l}${l.flags?.length?' · '+esc(l.flags.join('·')):''}</span>${l.status!=='none'?`<span class="p">${money(sellPrice(t,l),t.cur)}</span>`:''}${stale(l)?'<span class="muted">확인 필요</span>':''}</button></td>`}).join('')}</tr>`).join('')}</tbody></table></div>`}
+ const bar=placeBar(),rows=ts.filter(([tid,t])=>inPlace(t)&&(!ui.st||ps.some(([pid])=>L(tid,pid).status===ui.st)));
+ return `${bar}<div class="key"><span class="s1">등록완료</span><span class="s2">수정필요</span><span class="s3">수정완료</span><span><i style="background:#ffe27a"></i>기준가와 다른 판매가</span></div><div class="scroll panel"><table class="mx"><thead><tr><th>투어</th>${ps.map(([pid,p])=>`<th>${esc(p.name)}<div class="small" style="font-weight:600">수수료 ${p.fee??0}%</div><button class="thx" data-act="delPlat" data-id="${esc(pid)}" aria-label="${esc(p.name)} 플랫폼 삭제">삭제</button></th>`).join('')}</tr></thead><tbody>${placeGroups(rows).map(g=>`<tr class="gr"><th scope="rowgroup" colspan="${ps.length+1}"><div>${esc(g.ci)} <span>${esc(g.co)}, ${g.list.length}개</span></div></th></tr>`+g.list.map(([tid,t])=>`<tr><td>${esc(t.name)}<div class="small muted">${money(t.price,t.cur)}</div></td>${ps.map(([pid])=>{const l=L(tid,pid);if(ui.st&&l.status!==ui.st)return '<td></td>';const own=l.price!=null&&l.price!==''&&Number(l.price)!==Number(t.price);
+  return `<td><button class="cell ${l.status} ${own?'diff':''}" data-act="listing" data-t="${esc(tid)}" data-p="${esc(pid)}"><span class="${ST[l.status].c}">${ST[l.status].l}${l.flags?.length?' · '+esc(l.flags.join('·')):''}</span>${l.status!=='none'?`<span class="p">${money(sellPrice(t,l),t.cur)}</span>`:''}${stale(l)?'<span class="muted">확인 필요</span>':''}</button></td>`}).join('')}</tr>`).join('')).join('')||`<tr><td colspan="${ps.length+1}" class="muted">조건에 맞는 투어가 없습니다.</td></tr>`}</tbody></table></div>`}
 
 function vProfit(){
- const ps=sorted(S.platforms),ts=sorted(S.tours);
- if(!ps.length||!ts.length)return `<div class="empty"><h2>투어와 플랫폼을 추가하면 실수령액을 비교합니다</h2></div>`;
- return `<p class="small muted">실수령액 = 플랫폼 판매가 × (1 − 수수료율). 가장 진한 막대가 실수령액이 제일 큰 플랫폼입니다. 미등록 플랫폼은 기준가로 계산한 예상값입니다.</p><div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr))">${ts.map(([tid,t])=>{
+ const ps=sorted(S.platforms),at=sorted(S.tours);
+ if(!ps.length||!at.length)return `<div class="empty"><h2>투어와 플랫폼을 추가하면 실수령액을 비교합니다</h2></div>`;
+ const bar=placeBar(),gs=placeGroups(at.filter(([,t])=>inPlace(t))),ts=gs.flatMap(g=>g.list);
+ return `${bar}<p class="small muted">실수령액 = 플랫폼 판매가 × (1 − 수수료율). 가장 진한 막대가 실수령액이 제일 큰 플랫폼입니다. 미등록 플랫폼은 기준가로 계산한 예상값입니다.</p>${gs.map(g=>`${placeHd(g)}<div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr))">${g.list.map(([tid,t])=>{
   const r=ps.map(([pid,p])=>{const l=L(tid,pid),sp=sellPrice(t,l),fee=Number(p.fee)||0;return{p,l,sp,fee,net:sp*(1-fee/100)}}).sort((a,b)=>b.net-a.net);
   const mx=Math.max(...r.map(x=>x.net||0),1),best=Math.max(...r.map(x=>x.net||0));
-  return `<article class="card"><div class="top"><h3>${esc(t.name)}</h3><span class="small muted">기준가 ${money(t.price,t.cur)}</span></div><div class="bars">${r.map(x=>{const w=Math.max(0,x.net/mx*100);return `<div class="bar${x.net===best?' best':''}"><div>${esc(x.p.name)}<div class="small muted">${x.fee}%${x.l.status==='none'?' 미등록':''}</div></div><div class="track"><div class="fill" style="width:${w}%"></div></div><div class="net">${money(x.net,t.cur)}</div></div>`}).join('')}</div></article>`}).join('')}</div>
+  return `<article class="card"><div class="top"><h3>${esc(t.name)}</h3><span class="small muted">기준가 ${money(t.price,t.cur)}</span></div><div class="bars">${r.map(x=>{const w=Math.max(0,x.net/mx*100);return `<div class="bar${x.net===best?' best':''}"><div>${esc(x.p.name)}<div class="small muted">${x.fee}%${x.l.status==='none'?' 미등록':''}</div></div><div class="track"><div class="fill" style="width:${w}%"></div></div><div class="net">${money(x.net,t.cur)}</div></div>`}).join('')}</div></article>`}).join('')}</div>`).join('')}
   <section style="margin-top:28px"><h2>전체 표</h2><div class="scroll"><table class="stack"><thead><tr><th>투어</th><th>플랫폼</th><th>상태</th><th>판매가</th><th>수수료율</th><th>수수료</th><th>실수령액</th></tr></thead><tbody>${ts.flatMap(([tid,t])=>ps.map(([pid,p])=>{const l=L(tid,pid),sp=sellPrice(t,l),fee=Number(p.fee)||0;return `<tr><td>${esc(t.name)}</td><td>${esc(p.name)}</td><td>${chip(l.status)}</td><td>${money(sp,t.cur)}</td><td>${fee}%</td><td>${money(sp*fee/100,t.cur)}</td><td><b>${money(sp*(1-fee/100),t.cur)}</b></td></tr>`})).join('')}</tbody></table></div></section>`}
 
 function vPlatforms(){
@@ -573,7 +592,7 @@ function vBackup(){const lb=lastBackup();
 const TTL={home:['대시보드','오늘 처리할 일과 다가오는 휴관을 확인합니다.'],tours:['투어·판매가','투어별 판매가와 바뀐 기록을 관리합니다.'],matrix:['플랫폼 현황','칸을 누르면 상태, 판매가, 상품 링크를 고칠 수 있습니다.'],profit:['수익 비교','수수료를 빼고 실제로 받는 금액을 플랫폼별로 비교합니다.'],platforms:['플랫폼·수수료','판매 채널의 수수료율과 정산 정보를 관리합니다.'],venues:['방문지·휴관','방문지마다 정기휴관과 임시휴관을 등록합니다.'],calendar:['휴관 캘린더','휴관일을 월별, 장소별, 1년 단위로 보고 추가합니다.'],backup:['백업','데이터를 파일로 저장하고 불러옵니다.']};
 const R={home:vHome,tours:vTours,matrix:vMatrix,profit:vProfit,platforms:vPlatforms,venues:vVenues,calendar:vCalendar,backup:vBackup};
 const BAR={
- tours:()=>`<input id="q" class="grow" type="search" placeholder="투어명·코드·지역 검색" value="${esc(ui.q)}" aria-label="투어 검색"><button class="pri" data-act="tour">투어 추가</button>`,
+ tours:()=>`<input id="q" class="grow" type="search" placeholder="투어명·코드·국가·도시 검색" value="${esc(ui.q)}" aria-label="투어 검색"><button class="pri" data-act="tour">투어 추가</button>`,
  matrix:()=>`<select id="st" style="width:auto" aria-label="상태 필터"><option value="">모든 상태</option>${Object.entries(ST).map(([k,v])=>`<option value="${k}"${ui.st===k?' selected':''}>${v.l}만</option>`).join('')}</select><button data-act="platform">플랫폼 추가</button>`,
  platforms:()=>`<button class="pri" data-act="platform">플랫폼 추가</button>`,
  venues:()=>`<input id="vq" class="grow" type="search" placeholder="방문지 검색" value="${esc(ui.vq)}" aria-label="방문지 검색"><button class="pri" data-act="venue">방문지 추가</button>`,
@@ -601,7 +620,7 @@ const wdChecks=(name,sel)=>`<div class="checks">${WD.map((w,i)=>`<label><input t
 
 function dlgTour(tid){const t=tid?S.tours[tid]:{status:'on',cur:'KRW',days:[0,1,2,3,4,5,6]};
  openDlg(tid?'투어 편집':'투어 추가',`<label>투어명<input name="name" id="f-name" required value="${esc(t.name)}"></label>
- <div class="f2"><label>상품 코드<input name="code" id="f-code" value="${esc(t.code)}"></label><label>지역<input name="region" id="f-region" value="${esc(t.region)}"></label>
+ <div class="f2"><label>상품 코드<input name="code" id="f-code" value="${esc(t.code)}"></label><label>도시<input name="region" id="f-region" value="${esc(t.region)}" placeholder="예: 로마" list="dl-ci"></label><label>국가<input name="country" id="f-country" value="${esc(tid&&ctryOf(t)!==NOC?ctryOf(t):'')}" placeholder="비워 두면 도시로 자동 구분" list="dl-co"></label><datalist id="dl-ci">${[...new Set(Object.values(S.tours).map(cityOf))].filter(x=>x!==NOR).map(x=>`<option value="${esc(x)}">`).join('')}</datalist><datalist id="dl-co">${[...new Set([...Object.values(S.tours).map(ctryOf),...Object.values(CITY)])].filter(x=>x!==NOC).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
  <label>소요 시간<input name="duration" id="f-dur" value="${esc(t.duration)}" placeholder="예: 8시간"></label><label>상태<select name="status" id="f-status">${Object.entries(TS).map(([k,v])=>`<option value="${k}"${(t.status||'on')===k?' selected':''}>${v}</option>`).join('')}</select></label>
  ${tid?`<label>기준 판매가<input disabled value="${esc(money(t.price,t.cur))}"><span class="small">가격은 '판매가 변경'으로 바꿔야 이력이 남습니다</span></label>`:`<label>기준 판매가<input name="price" id="f-price" inputmode="decimal" required></label>`}
  <label>통화<select name="cur" id="f-cur">${CUR.map(c=>`<option${(t.cur||'KRW')===c?' selected':''}>${c}</option>`).join('')}</select></label></div>
@@ -610,7 +629,7 @@ function dlgTour(tid){const t=tid?S.tours[tid]:{status:'on',cur:'KRW',days:[0,1,
  <div><label>포함 방문지</label>${Object.keys(S.venues).length?`<div class="checks">${sorted(S.venues).map(([vid,v])=>`<label><input type="checkbox" name="venues" value="${esc(vid)}"${(t.venues||[]).includes(vid)?' checked':''}>${esc(v.name)}</label>`).join('')}</div>`:'<p class="small muted">방문지를 먼저 추가하면 여기서 고를 수 있습니다.</p>'}</div>
  <label>메모<textarea name="memo" id="f-memo">${esc(t.memo)}</textarea></label>`,async fd=>{
   const name=fv(fd,'name');if(!name){toast('투어명을 입력하세요');return false}
-  const data={...t,name,code:fv(fd,'code'),region:fv(fd,'region'),duration:fv(fd,'duration'),status:fv(fd,'status'),slot:fv(fd,'slot'),cur:fv(fd,'cur'),days:fd.getAll('days').map(Number),venues:fd.getAll('venues'),memo:fv(fd,'memo'),updatedAt:Date.now()};
+  const data={...t,name,code:fv(fd,'code'),region:fv(fd,'region'),country:(c=>{const r=fv(fd,'region');return !c||c===CITY[r]||(tid&&r!==(t.region||'')&&c===ctryOf(t)&&CITY[r])?'':c})(fv(fd,'country')),duration:fv(fd,'duration'),status:fv(fd,'status'),slot:fv(fd,'slot'),cur:fv(fd,'cur'),days:fd.getAll('days').map(Number),venues:fd.getAll('venues'),memo:fv(fd,'memo'),updatedAt:Date.now()};
   if(!tid){const p=num(fv(fd,'price'));if(p==null||isNaN(p)){toast('판매가를 숫자로 입력하세요');return false}
    const id=newId('tours');data.price=p;data.createdAt=Date.now();await put('tours',id,data);
    await put('priceLog',newId('priceLog'),{tourId:id,old:null,new:p,date:today(),reason:'최초 등록',at:Date.now()});logIt(`[투어] ${name} 추가 (${money(p,data.cur)})`)}
@@ -788,6 +807,7 @@ document.addEventListener('click',async e=>{
  else if(a==='listing')dlgListing(b.dataset.t,b.dataset.p);
  else if(a==='platform')dlgPlatform(id);
  else if(a==='delPlat')dlgDelPlatform(id);
+ else if(a==='place'){const k=b.dataset.k,v=b.dataset.v;ui[k]=v;if(k==='co')ui.ci='';render();[...document.querySelectorAll('.pf [data-k='+k+']')].find(x=>x.dataset.v===v)?.focus()}
  else if(a==='venue')dlgVenue(id);
  else if(a==='note')dlgNote(id,b.dataset.tour);
  else if(a==='holiday')dlgHoliday();
