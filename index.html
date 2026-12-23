@@ -147,6 +147,7 @@ tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
 .yf{border:0;background:none;min-height:0;font-size:12.5px;font-weight:450;color:inherit}.yf:hover{background:var(--prit)}
 .ymg .yb.am,.ymg .yb.pm{color:var(--ink);background:linear-gradient(135deg,var(--hot) 32%,var(--reg) 32%)}.ymg .yb.pm{background:linear-gradient(135deg,var(--reg) 68%,var(--hot) 68%)}
 .vn .chip{padding:0 6px;font-size:12px}
+.thx{min-height:0;margin-top:4px;padding:2px 8px;font-size:12px;font-weight:500;background:none;border:1px solid transparent;box-shadow:none;color:var(--hot);border-radius:6px}.thx:hover,.thx:focus-visible{border-color:var(--hot)}
 .seg2{display:flex;gap:2px;padding:3px;background:color-mix(in srgb,var(--line) 70%,var(--bg));border-radius:9px;max-width:100%;overflow-x:auto}
 .seg2 button{border:0;background:none;min-height:36px;padding:0 14px;color:var(--mute);white-space:nowrap;border-radius:7px}
 .seg2 button:hover{color:var(--ink)}
@@ -438,7 +439,7 @@ function vMatrix(){
  const ps=sorted(S.platforms),ts=sorted(S.tours);
  if(!ps.length||!ts.length)return `<div class="empty"><h2>투어와 플랫폼이 모두 있어야 표가 만들어집니다</h2><div class="acts" style="justify-content:center"><button data-act="platform">플랫폼 추가</button><button data-act="tour">투어 추가</button></div></div>`;
  const rows=ts.filter(([tid])=>!ui.st||ps.some(([pid])=>L(tid,pid).status===ui.st));
- return `<div class="key"><span class="s1">등록완료</span><span class="s2">수정필요</span><span class="s3">수정완료</span><span><i style="background:#ffe27a"></i>기준가와 다른 판매가</span></div><div class="scroll panel"><table class="mx"><thead><tr><th>투어</th>${ps.map(([,p])=>`<th>${esc(p.name)}<div class="small" style="font-weight:600">수수료 ${p.fee??0}%</div></th>`).join('')}</tr></thead><tbody>${rows.map(([tid,t])=>`<tr><td>${esc(t.name)}<div class="small muted">${money(t.price,t.cur)}</div></td>${ps.map(([pid])=>{const l=L(tid,pid);if(ui.st&&l.status!==ui.st)return '<td></td>';const own=l.price!=null&&l.price!==''&&Number(l.price)!==Number(t.price);
+ return `<div class="key"><span class="s1">등록완료</span><span class="s2">수정필요</span><span class="s3">수정완료</span><span><i style="background:#ffe27a"></i>기준가와 다른 판매가</span></div><div class="scroll panel"><table class="mx"><thead><tr><th>투어</th>${ps.map(([pid,p])=>`<th>${esc(p.name)}<div class="small" style="font-weight:600">수수료 ${p.fee??0}%</div><button class="thx" data-act="delPlat" data-id="${esc(pid)}" aria-label="${esc(p.name)} 플랫폼 삭제">삭제</button></th>`).join('')}</tr></thead><tbody>${rows.map(([tid,t])=>`<tr><td>${esc(t.name)}<div class="small muted">${money(t.price,t.cur)}</div></td>${ps.map(([pid])=>{const l=L(tid,pid);if(ui.st&&l.status!==ui.st)return '<td></td>';const own=l.price!=null&&l.price!==''&&Number(l.price)!==Number(t.price);
   return `<td><button class="cell ${l.status} ${own?'diff':''}" data-act="listing" data-t="${esc(tid)}" data-p="${esc(pid)}"><span class="${ST[l.status].c}">${ST[l.status].l}${l.flags?.length?' · '+esc(l.flags.join('·')):''}</span>${l.status!=='none'?`<span class="p">${money(sellPrice(t,l),t.cur)}</span>`:''}${stale(l)?'<span class="muted">확인 필요</span>':''}</button></td>`}).join('')}</tr>`).join('')}</tbody></table></div>`}
 
 function vProfit(){
@@ -658,7 +659,14 @@ function dlgPlatform(pid){const p=pid?S.platforms[pid]:{};
   await put('platforms',id,{...p,name,fee,settle:fv(fd,'settle'),contact:fv(fd,'contact'),url:fv(fd,'url'),memo:fv(fd,'memo'),updatedAt:Date.now()});
   if(!pid){await put('feeLog',newId('feeLog'),{platformId:id,old:null,new:fee,date:today(),note:'최초 등록',at:Date.now()});logIt(`[플랫폼] ${name} 추가 (수수료 ${fee}%)`)}
   else if(Number(p.fee)!==fee){await put('feeLog',newId('feeLog'),{platformId:id,old:Number(p.fee)||0,new:fee,date:today(),note:fv(fd,'feeNote'),at:Date.now()});logIt(`[수수료] ${name}: ${p.fee??0}% → ${fee}%`)}
- },pid?async()=>{for(const tid of Object.keys(S.tours))if(S.listings[tid+'__'+pid])await del('listings',tid+'__'+pid);await del('platforms',pid);logIt(`[플랫폼] ${p.name} 삭제`)}:null)}
+ },pid?()=>rmPlatform(pid):null)}
+async function rmPlatform(pid){const n=S.platforms[pid]?.name||'';for(const k of Object.keys(S.listings))if(k.endsWith('__'+pid))await del('listings',k);
+ for(const [k,f] of Object.entries(S.feeLog))if(f.platformId===pid)await del('feeLog',k);
+ await del('platforms',pid);logIt('[플랫폼] '+n+' 삭제');toast(n+' 플랫폼을 삭제했습니다.')}
+function dlgDelPlatform(pid){const p=S.platforms[pid];if(!p)return;
+ const reg=Object.entries(S.listings).filter(([k,l])=>k.endsWith('__'+pid)&&l.status!=='none'&&S.tours[k.split('__')[0]]);
+ openDlg(p.name+' 플랫폼을 삭제할까요?','<p style="margin:0">'+(reg.length?'이 플랫폼에 등록된 <b>투어 '+reg.length+'개</b>의 상태, 플랫폼 판매가, 상품 링크, 메모도 함께 지워집니다.':'이 플랫폼에 등록된 투어는 없습니다.')+' 수수료 변경 이력과 정산 정보도 지워지며, 되돌릴 수 없습니다.</p><p class="small muted" style="margin:0">투어와 기준 판매가는 그대로 남습니다. 나중에 필요할 수 있으면 먼저 백업 파일을 저장하세요.</p>',()=>rmPlatform(pid));
+ const b=$('#dlgForm [type=submit]');b.textContent='삭제';b.className='danger';$('#dCancel').focus()}
 
 const crow=(c={},i)=>`<div class="crow"><label>시작<input type="date" name="cf" id="cf${i}" value="${esc(c.from)}"></label><label>끝<input type="date" name="ct" id="ct${i}" value="${esc(c.to)}"></label><label>시간대<select name="cp" id="cp${i}"><option value="">종일</option><option value="am"${c.part==='am'?' selected':''}>오전</option><option value="pm"${c.part==='pm'?' selected':''}>오후</option></select></label><label>사유<input name="cn" id="cn${i}" value="${esc(c.note)}"></label><button type="button" class="sm ghost" data-act="rmClosure" aria-label="이 휴관 삭제">삭제</button></div>`;
 let ci=0;
@@ -779,6 +787,7 @@ document.addEventListener('click',async e=>{
  else if(a==='price')dlgPrice(id);
  else if(a==='listing')dlgListing(b.dataset.t,b.dataset.p);
  else if(a==='platform')dlgPlatform(id);
+ else if(a==='delPlat')dlgDelPlatform(id);
  else if(a==='venue')dlgVenue(id);
  else if(a==='note')dlgNote(id,b.dataset.tour);
  else if(a==='holiday')dlgHoliday();
